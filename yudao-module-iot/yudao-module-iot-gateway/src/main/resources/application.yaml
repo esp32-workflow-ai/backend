@@ -6,10 +6,10 @@ spring:
 
   # Redis 配置
   redis:
-    host: 127.0.0.1 # Redis 服务器地址
+    host: 100.64.0.9 # Redis 服务器地址
     port: 6379 # Redis 服务器端口
     database: 0 # Redis 数据库索引
-    # password: # Redis 密码，如果有的话
+    password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX # Redis 密码
     timeout: 30000ms # 连接超时时间
 
 --- #################### 消息队列相关 ####################
@@ -112,7 +112,7 @@ yudao:
         # 针对引入的 MQTT 组件的配置
         # ====================================
         - id: mqtt-json
-          enabled: false
+          enabled: true
           protocol: mqtt
           port: 1883
           serialize: json

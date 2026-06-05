@@ -25,9 +25,8 @@ public class TDengineTableInitRunner implements ApplicationRunner {
             // 初始化设备消息表
             deviceMessageService.defineDeviceMessageStable();
         } catch (Exception ex) {
-            // 初始化失败时打印错误消息并退出系统
-            log.error("[run][TDengine初始化设备消息表结构失败，系统无法正常运行，即将退出]", ex);
-            System.exit(1);
+            // TDengine 未配置时降级为警告，不阻止系统启动
+            log.warn("[run][TDengine未配置或初始化失败，设备消息存储将不可用: {}]", ex.getMessage());
         }
     }
 
