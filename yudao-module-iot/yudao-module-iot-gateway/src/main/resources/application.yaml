@@ -8,7 +8,7 @@ spring:
   redis:
     host: 100.64.0.9 # Redis 服务器地址
     port: 6379 # Redis 服务器端口
-    database: 0 # Redis 数据库索引
+    database: 10 # Redis 数据库索引
     password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX # Redis 密码
     timeout: 30000ms # 连接超时时间
 
@@ -130,7 +130,7 @@ yudao:
             mqtt-host: 127.0.0.1                  # MQTT Broker 地址
             mqtt-port: 1883                       # MQTT Broker 端口
             mqtt-username: admin                  # MQTT 用户名
-            mqtt-password: public                 # MQTT 密码
+            mqtt-password: 86qxCXWv1aAdA8YaFwnb5M0yiYbUpn4t                 # MQTT 密码
             mqtt-client-id: iot-gateway-mqtt      # MQTT 客户端 ID
             mqtt-ssl: false                       # 是否开启 SSL
             mqtt-topics:

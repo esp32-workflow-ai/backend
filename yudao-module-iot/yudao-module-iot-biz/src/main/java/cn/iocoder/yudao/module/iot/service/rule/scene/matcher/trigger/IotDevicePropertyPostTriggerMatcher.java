@@ -29,10 +29,12 @@ public class IotDevicePropertyPostTriggerMatcher implements IotSceneRuleTriggerM
             return false;
         }
 
-        // 1.2 检查消息方法是否匹配
-        if (!IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod().equals(message.getMethod())) {
+        // 1.2 检查消息方法是否匹配（兼容 thing.property.post 和 thing.event.property.post）
+        String method = message.getMethod();
+        if (!IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod().equals(method)
+                && !IotDeviceMessageMethodEnum.PROPERTY_EVENT_POST.getMethod().equals(method)) {
             IotSceneRuleMatcherHelper.logTriggerMatchFailure(message, trigger, "消息方法不匹配，期望: " +
-                    IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod() + ", 实际: " + message.getMethod());
+                    IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod() + ", 实际: " + method);
             return false;
         }
 

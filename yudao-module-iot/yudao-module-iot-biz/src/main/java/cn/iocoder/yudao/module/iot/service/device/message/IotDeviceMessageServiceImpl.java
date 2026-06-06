@@ -212,8 +212,9 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             return null;
         }
 
-        // 属性上报
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod())) {
+        // 属性上报（兼容 thing.property.post 和 thing.event.property.post 两种 method）
+        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod())
+                || Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_EVENT_POST.getMethod())) {
             devicePropertyService.saveDeviceProperty(device, message);
             return null;
         }
@@ -334,16 +335,9 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
 
     @Override
     public PageResult<IotDeviceMessageDO> getDeviceMessagePage(IotDeviceMessagePageReqVO pageReqVO) {
-        try {
-            IPage<IotDeviceMessageDO> page = deviceMessageMapper.selectPage(
-                    new Page<>(pageReqVO.getPageNo(), pageReqVO.getPageSize()), pageReqVO);
-            return new PageResult<>(page.getRecords(), page.getTotal());
-        } catch (Exception exception) {
-            if (exception.getMessage().contains("Table does not exist")) {
-                return PageResult.empty();
-            }
-            throw exception;
-        }
+        IPage<IotDeviceMessageDO> page = deviceMessageMapper.selectPage(
+                new Page<>(pageReqVO.getPageNo(), pageReqVO.getPageSize()), pageReqVO);
+        return new PageResult<>(page.getRecords(), page.getTotal());
     }
 
     @Override

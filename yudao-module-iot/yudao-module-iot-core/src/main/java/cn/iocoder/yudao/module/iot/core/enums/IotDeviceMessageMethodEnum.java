@@ -42,6 +42,7 @@ public enum IotDeviceMessageMethodEnum implements ArrayValuable<String> {
     // 可参考：https://help.aliyun.com/zh/iot/user-guide/device-properties-events-and-services
 
     PROPERTY_POST("thing.property.post", "属性上报", true),
+    PROPERTY_EVENT_POST("thing.event.property.post", "属性上报（阿里云/芋道 MQTT 通道）", true), // ESP32 标准 topic 派生的 method
     PROPERTY_SET("thing.property.set", "属性设置", false),
 
     PROPERTY_PACK_POST("thing.event.property.pack.post", "批量上报（属性 + 事件 + 子设备）", true), // 网关独有

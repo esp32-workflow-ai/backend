@@ -35,8 +35,13 @@ public class IotDeviceMessageUtils {
      */
     @SuppressWarnings("SimplifiableConditionalExpression")
     public static boolean isUpstreamMessage(IotDeviceMessage message) {
+        if (message.getMethod() == null) {
+            return false;
+        }
         IotDeviceMessageMethodEnum methodEnum = IotDeviceMessageMethodEnum.of(message.getMethod());
-        Assert.notNull(methodEnum, "无法识别的消息方法：" + message.getMethod());
+        if (methodEnum == null) {
+            return false;
+        }
         // 注意：回复消息时，需要取反
         return !isReplyMessage(message) ? methodEnum.getUpstream() : !methodEnum.getUpstream();
     }

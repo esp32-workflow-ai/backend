@@ -218,7 +218,8 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
             // 1. 匹配命中的规则
             List<IotDataRuleDO> matchedRules;
             Object identifierForLog;
-            if (IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod().equals(method)) {
+            if (IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod().equals(method)
+                    || IotDeviceMessageMethodEnum.PROPERTY_EVENT_POST.getMethod().equals(method)) {
                 // 属性上报：params 含多个属性 key，每个 key 都可能命中规则
                 Set<String> identifiers = IotDeviceMessageUtils.getPropertyIdentifiers(message);
                 matchedRules = matchPropertyPostDataRules(deviceId, method, identifiers);

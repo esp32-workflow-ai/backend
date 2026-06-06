@@ -56,25 +56,20 @@ spring:
           url: jdbc:mysql://100.64.0.9:3306/ruoyi-vue-pro?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&nullCatalogMeansCurrent=true
           username: root
           password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX
-        tdengine: # TDengine 时序数据库（暂未安装，指向 MySQL 作为占位，设备消息历史功能不可用）
-          lazy: true # 开启懒加载，避免启动时连接
-          url: jdbc:mysql://100.64.0.9:3306/ruoyi-vue-pro?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&nullCatalogMeansCurrent=true
+        tdengine: # IoT 数据库（需要 IoT 物联网再开启噢！设备消息历史功能）
+          lazy: true # 开启懒加载，保证启动速度
+          url: jdbc:TAOS-WS://100.64.0.9:6041/ruoyi_vue_pro?varcharAsString=true
+          driver-class-name: com.taosdata.jdbc.ws.WebSocketDriver
           username: root
           password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX
-#        tdengine: # IoT 数据库（需要 IoT 物联网再开启噢！）
-#          lazy: true # 开启懒加载，保证启动速度
-#          url: jdbc:TAOS-WS://127.0.0.1:6041/ruoyi_vue_pro?varcharAsString=true
-#          driver-class-name: com.taosdata.jdbc.ws.WebSocketDriver
-#          username: root
-#          password: taosdata
-#          druid:
-#            validation-query: SELECT SERVER_STATUS() # TDengine 数据源的有效性检查 SQL
+          druid:
+            validation-query: SELECT SERVER_STATUS() # TDengine 数据源的有效性检查 SQL
 
   # Redis 配置。Redisson 默认的配置足够使用，一般不需要进行调优
   redis:
     host: 100.64.0.9 # 地址
     port: 6379 # 端口
-    database: 0 # 数据库索引
+    database: 10 # 数据库索引
     password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX # 密码
 
 --- #################### 定时任务相关配置 ####################
