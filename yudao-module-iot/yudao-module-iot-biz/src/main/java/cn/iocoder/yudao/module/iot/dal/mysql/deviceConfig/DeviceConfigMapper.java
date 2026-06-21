@@ -27,6 +27,7 @@ public interface DeviceConfigMapper extends BaseMapperX<DeviceConfigDO> {
                 .eqIfPresent(DeviceConfigDO::getSittingResetMin, reqVO.getSittingResetMin())
                 .eqIfPresent(DeviceConfigDO::getOledBrightness, reqVO.getOledBrightness())
                 .eqIfPresent(DeviceConfigDO::getPollingIntervalMs, reqVO.getPollingIntervalMs())
+                .likeIfPresent(DeviceConfigDO::getSittingConfigJson, reqVO.getSittingConfigJson())
                 .eqIfPresent(DeviceConfigDO::getVibrateLevel, reqVO.getVibrateLevel())
                 .eqIfPresent(DeviceConfigDO::getLightAutoOled, reqVO.getLightAutoOled())
                 .eqIfPresent(DeviceConfigDO::getOnlineStatus, reqVO.getOnlineStatus())

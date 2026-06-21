@@ -61,6 +61,10 @@ public class DeviceConfigDO extends BaseDO {
      */
     private Integer pollingIntervalMs;
     /**
+     * 久坐提醒复杂配置 JSON
+     */
+    private String sittingConfigJson;
+    /**
      * 震动强度 1-3
      */
     private Integer vibrateLevel;

@@ -58,9 +58,9 @@ public class ReminderLogDO extends BaseDO {
      */
     private LocalDateTime ackAt;
     /**
-     * 0未确认 1已确认
+     * triggered/acknowledged/overdue/snoozed
      */
-    private Integer status;
+    private String status;
 
 
 }

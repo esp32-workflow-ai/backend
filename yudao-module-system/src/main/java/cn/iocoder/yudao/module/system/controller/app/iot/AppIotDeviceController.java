@@ -55,7 +55,8 @@ public class AppIotDeviceController {
     @Operation(summary = "更新设备同步配置")
     public CommonResult<Boolean> updateDeviceSettings(@Valid @RequestBody SettingsReqVO req) {
         Long userId = SecurityFrameworkUtils.getLoginUserId();
-        deviceService.updateDeviceSettings(userId, req.getId(), req.getOledBrightness(), req.getPollingIntervalMs());
+        deviceService.updateDeviceSettings(userId, req.getId(), req.getOledBrightness(), req.getPollingIntervalMs(),
+                req.getDndEnabled(), req.getDndStartTime(), req.getDndEndTime(), req.getSittingConfigJson());
         return success(true);
     }
 
@@ -96,6 +97,10 @@ public class AppIotDeviceController {
         vo.setFirmwareVersion(d.getFirmwareVersion());
         vo.setOledBrightness(d.getOledBrightness());
         vo.setPollingIntervalMs(d.getPollingIntervalMs());
+        vo.setDndEnabled(d.getDndEnabled());
+        vo.setDndStartTime(d.getDndStartTime());
+        vo.setDndEndTime(d.getDndEndTime());
+        vo.setSittingConfigJson(d.getSittingConfigJson());
         vo.setIpAddress(d.getIpAddress());
         vo.setLastOnlineTime(d.getLastHeartbeatTime());
         vo.setRemark(d.getRemark());
@@ -114,6 +119,10 @@ public class AppIotDeviceController {
         private String firmwareVersion;
         private Integer oledBrightness;
         private Integer pollingIntervalMs;
+        private Boolean dndEnabled;
+        private String dndStartTime;
+        private String dndEndTime;
+        private String sittingConfigJson;
         private String ipAddress;
         private LocalDateTime lastOnlineTime;
         private String remark;
@@ -143,6 +152,10 @@ public class AppIotDeviceController {
         private Integer oledBrightness;
         @NotNull(message = "数据刷新频率不能为空")
         private Integer pollingIntervalMs;
+        private Boolean dndEnabled;
+        private String dndStartTime;
+        private String dndEndTime;
+        private String sittingConfigJson;
     }
 
     @Data

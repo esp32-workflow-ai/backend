@@ -16,6 +16,8 @@ public interface AppIotTaskRuleService {
 
     void toggleRule(Long userId, Long id, Boolean enabled);
 
+    void updateRuleStatus(Long userId, Long id, String status);
+
     long countActiveRules(Long userId);
 
 }

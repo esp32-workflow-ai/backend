@@ -46,4 +46,24 @@ public interface AppIotReminderLogMapper extends BaseMapperX<AppIotReminderLogDO
                 .between(AppIotReminderLogDO::getTriggeredAt, start, end));
     }
 
+    default AppIotReminderLogDO selectLatestTriggeredByRule(Long userId, Long reminderId, String deviceId) {
+        return selectOne(new LambdaQueryWrapperX<AppIotReminderLogDO>()
+                .eq(AppIotReminderLogDO::getUserId, userId)
+                .eq(AppIotReminderLogDO::getReminderId, reminderId)
+                .eq(AppIotReminderLogDO::getDeviceId, deviceId)
+                .eq(AppIotReminderLogDO::getStatus, "triggered")
+                .orderByDesc(AppIotReminderLogDO::getTriggeredAt)
+                .last("LIMIT 1"));
+    }
+
+    default AppIotReminderLogDO selectLatestTriggeredByType(Long userId, String deviceId, String reminderType) {
+        return selectOne(new LambdaQueryWrapperX<AppIotReminderLogDO>()
+                .eq(AppIotReminderLogDO::getUserId, userId)
+                .eq(AppIotReminderLogDO::getDeviceId, deviceId)
+                .eq(AppIotReminderLogDO::getReminderType, reminderType)
+                .eq(AppIotReminderLogDO::getStatus, "triggered")
+                .orderByDesc(AppIotReminderLogDO::getTriggeredAt)
+                .last("LIMIT 1"));
+    }
+
 }

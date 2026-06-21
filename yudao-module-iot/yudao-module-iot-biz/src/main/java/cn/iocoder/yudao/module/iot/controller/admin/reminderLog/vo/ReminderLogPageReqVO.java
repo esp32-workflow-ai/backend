@@ -34,8 +34,8 @@ public class ReminderLogPageReqVO extends PageParam {
     @Schema(description = "用户按键确认时间")
     private LocalDateTime ackAt;
 
-    @Schema(description = "0未确认 1已确认", example = "1")
-    private Integer status;
+    @Schema(description = "状态：triggered/acknowledged/snoozed", example = "acknowledged")
+    private String status;
 
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

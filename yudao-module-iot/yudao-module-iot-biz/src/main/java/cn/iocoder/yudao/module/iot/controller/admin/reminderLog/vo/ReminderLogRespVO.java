@@ -44,9 +44,9 @@ public class ReminderLogRespVO {
     @ExcelProperty("用户按键确认时间")
     private LocalDateTime ackAt;
 
-    @Schema(description = "0未确认 1已确认", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @ExcelProperty("0未确认 1已确认")
-    private Integer status;
+    @Schema(description = "状态：triggered/acknowledged/snoozed", requiredMode = Schema.RequiredMode.REQUIRED, example = "acknowledged")
+    @ExcelProperty("状态")
+    private String status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")

@@ -26,6 +26,10 @@ public class AppIotDeviceDO extends TenantBaseDO {
     private Integer sittingResetMin;
     private Integer oledBrightness;
     private Integer pollingIntervalMs;
+    private Boolean dndEnabled;
+    private String dndStartTime;
+    private String dndEndTime;
+    private String sittingConfigJson;
     private Integer vibrateLevel;
     private Integer lightAutoOled;
     /** 在线状态 0=离线 1=在线 */

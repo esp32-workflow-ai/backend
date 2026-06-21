@@ -10,7 +10,9 @@ public interface AppIotDeviceService {
 
     void updateDevice(Long userId, Long id, String deviceName, String remark);
 
-    void updateDeviceSettings(Long userId, Long id, Integer oledBrightness, Integer pollingIntervalMs);
+    void updateDeviceSettings(Long userId, Long id, Integer oledBrightness, Integer pollingIntervalMs,
+                              Boolean dndEnabled, String dndStartTime, String dndEndTime,
+                              String sittingConfigJson);
 
     void unbindDevice(Long userId, Long id);
 

@@ -37,6 +37,9 @@ public class DeviceConfigPageReqVO extends PageParam {
     @Schema(description = "设备数据刷新频率(毫秒)")
     private Integer pollingIntervalMs;
 
+    @Schema(description = "久坐提醒复杂配置 JSON")
+    private String sittingConfigJson;
+
     @Schema(description = "震动强度 1-3")
     private Integer vibrateLevel;
 

@@ -71,6 +71,9 @@ public class AppIotDeviceServiceImpl implements AppIotDeviceService {
         device.setSittingResetMin(5);
         device.setOledBrightness(180);
         device.setPollingIntervalMs(5000);
+        device.setDndEnabled(false);
+        device.setDndStartTime("23:00");
+        device.setDndEndTime("08:00");
         device.setVibrateLevel(2);
         device.setLightAutoOled(1);
         deviceMapper.insert(device);
@@ -86,13 +89,27 @@ public class AppIotDeviceServiceImpl implements AppIotDeviceService {
     }
 
     @Override
-    public void updateDeviceSettings(Long userId, Long id, Integer oledBrightness, Integer pollingIntervalMs) {
+    public void updateDeviceSettings(Long userId, Long id, Integer oledBrightness, Integer pollingIntervalMs,
+                                     Boolean dndEnabled, String dndStartTime, String dndEndTime,
+                                     String sittingConfigJson) {
         AppIotDeviceDO device = getOwnedDevice(userId, id);
         if (oledBrightness != null) {
             device.setOledBrightness(Math.max(0, Math.min(255, oledBrightness)));
         }
         if (pollingIntervalMs != null) {
             device.setPollingIntervalMs(normalizePollingIntervalMs(pollingIntervalMs));
+        }
+        if (dndEnabled != null) {
+            device.setDndEnabled(dndEnabled);
+        }
+        if (hasText(dndStartTime)) {
+            device.setDndStartTime(normalizeTimeHHmm(dndStartTime, "23:00"));
+        }
+        if (hasText(dndEndTime)) {
+            device.setDndEndTime(normalizeTimeHHmm(dndEndTime, "08:00"));
+        }
+        if (sittingConfigJson != null) {
+            device.setSittingConfigJson(normalizeSittingConfigJson(sittingConfigJson));
         }
         deviceMapper.updateById(device);
     }
@@ -220,6 +237,8 @@ public class AppIotDeviceServiceImpl implements AppIotDeviceService {
                 return "vibrate";
             case "led_blink_test":
                 return "led_blink_test";
+            case "sitting_alert_test":
+                return "sitting_alert_test";
             case "oled_clear":
                 return "oled_clear";
             case "restart":
@@ -244,6 +263,27 @@ public class AppIotDeviceServiceImpl implements AppIotDeviceService {
         return value != null && !value.trim().isEmpty();
     }
 
+    @SuppressWarnings("unchecked")
+    private String normalizeSittingConfigJson(String value) {
+        if (!hasText(value)) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() > 8192) {
+            throw invalidParamException("久坐配置过大");
+        }
+        Map<String, Object> config;
+        try {
+            config = JsonUtils.parseObject(trimmed, Map.class);
+        } catch (Exception ex) {
+            throw invalidParamException("久坐配置 JSON 格式错误");
+        }
+        if (config == null) {
+            throw invalidParamException("久坐配置 JSON 格式错误");
+        }
+        return JsonUtils.toJsonString(config);
+    }
+
     private AppIotDeviceDO getOwnedDevice(Long userId, Long id) {
         AppIotDeviceDO device = deviceMapper.selectById(id);
         if (device == null || !device.getUserId().equals(userId)) {
@@ -257,6 +297,19 @@ public class AppIotDeviceServiceImpl implements AppIotDeviceService {
             return 5000;
         }
         return Math.max(1000, Math.min(300000, value));
+    }
+
+    private String normalizeTimeHHmm(String value, String defaultValue) {
+        if (!hasText(value) || !value.matches("^\\d{1,2}:\\d{2}$")) {
+            return defaultValue;
+        }
+        String[] parts = value.split(":", 2);
+        int hour = Integer.parseInt(parts[0]);
+        int minute = Integer.parseInt(parts[1]);
+        if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+            return defaultValue;
+        }
+        return String.format("%02d:%02d", hour, minute);
     }
 
     @Data

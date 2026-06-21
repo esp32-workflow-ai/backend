@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS penguin_iot_device_config (
   sitting_reset_min   integer NOT NULL DEFAULT 5,
   oled_brightness     integer NOT NULL DEFAULT 180,
   polling_interval_ms integer NOT NULL DEFAULT 5000,
+  dnd_enabled         boolean NOT NULL DEFAULT false,
+  dnd_start_time      varchar(5) NOT NULL DEFAULT '23:00',
+  dnd_end_time        varchar(5) NOT NULL DEFAULT '08:00',
+  sitting_config_json text,
   vibrate_level       integer NOT NULL DEFAULT 2,
   light_auto_oled     smallint NOT NULL DEFAULT 1,
   online_status       smallint NOT NULL DEFAULT 0,
@@ -38,6 +42,11 @@ CREATE INDEX IF NOT EXISTS idx_penguin_iot_device_config_device_id ON penguin_io
 CREATE INDEX IF NOT EXISTS idx_penguin_iot_device_config_user_id ON penguin_iot_device_config (user_id);
 COMMENT ON TABLE penguin_iot_device_config IS '桌面终端配置表';
 ALTER TABLE penguin_iot_device_config ADD COLUMN IF NOT EXISTS polling_interval_ms integer NOT NULL DEFAULT 5000;
+ALTER TABLE penguin_iot_device_config ADD COLUMN IF NOT EXISTS dnd_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE penguin_iot_device_config ADD COLUMN IF NOT EXISTS dnd_start_time varchar(5) NOT NULL DEFAULT '23:00';
+ALTER TABLE penguin_iot_device_config ADD COLUMN IF NOT EXISTS dnd_end_time varchar(5) NOT NULL DEFAULT '08:00';
+ALTER TABLE penguin_iot_device_config ADD COLUMN IF NOT EXISTS sitting_config_json text;
+COMMENT ON COLUMN penguin_iot_device_config.sitting_config_json IS '久坐提醒复杂配置 JSON';
 
 -- =====================================
 -- 代办事项自定义提醒规则表

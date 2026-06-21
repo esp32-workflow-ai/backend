@@ -38,8 +38,8 @@ public class ReminderLogSaveReqVO {
     @Schema(description = "用户按键确认时间")
     private LocalDateTime ackAt;
 
-    @Schema(description = "0未确认 1已确认", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "0未确认 1已确认不能为空")
-    private Integer status;
+    @Schema(description = "状态：triggered/acknowledged/snoozed", requiredMode = Schema.RequiredMode.REQUIRED, example = "acknowledged")
+    @NotBlank(message = "状态不能为空")
+    private String status;
 
 }

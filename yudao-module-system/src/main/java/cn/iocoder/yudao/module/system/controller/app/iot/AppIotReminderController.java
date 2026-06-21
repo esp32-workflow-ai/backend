@@ -91,6 +91,14 @@ public class AppIotReminderController {
         return success(true);
     }
 
+    @PutMapping("/status")
+    @Operation(summary = "更新提醒规则状态")
+    public CommonResult<Boolean> updateReminderStatus(@Valid @RequestBody StatusVO req) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        ruleService.updateRuleStatus(userId, req.getId(), normalizeRuleStatus(req.getStatus()));
+        return success(true);
+    }
+
     // ====== 提醒日志 ======
 
     @GetMapping("/log/page")
@@ -146,6 +154,7 @@ public class AppIotReminderController {
         vo.setActionLedDurationMs(readInteger(advanced, "actionLedDurationMs"));
         vo.setReminderTotalDurationSec(readInteger(advanced, "reminderTotalDurationSec"));
         vo.setRemindUntilAck(readBoolean(advanced, "remindUntilAck"));
+        vo.setStatus(isRepeatRule(d) ? "pending" : readRuleStatus(advanced));
         return vo;
     }
 
@@ -177,6 +186,7 @@ public class AppIotReminderController {
         private Long userId;
         private String title;
         private String reminderType;
+        private String status;
         private Boolean enabled;
         private Integer triggerMinutes;
         private String customCondition;
@@ -205,6 +215,7 @@ public class AppIotReminderController {
         private String title;
         @NotBlank(message = "提醒类型不能为空")
         private String reminderType;
+        private String status;
         private Boolean enabled;
         private Integer triggerMinutes;
         private String customCondition;
@@ -259,6 +270,7 @@ public class AppIotReminderController {
             putIfNotNull(settings, "actionLedDurationMs", actionLedDurationMs);
             putIfNotNull(settings, "reminderTotalDurationSec", reminderTotalDurationSec);
             putIfNotNull(settings, "remindUntilAck", Boolean.TRUE.equals(remindUntilAck));
+            settings.put("ruleStatus", normalizeRuleStatus(status));
             return settings.isEmpty() ? null : JsonUtils.toJsonString(settings);
         }
 
@@ -302,6 +314,12 @@ public class AppIotReminderController {
     }
 
     @Data
+    public static class StatusVO {
+        @NotNull private Long id;
+        @NotBlank private String status;
+    }
+
+    @Data
     public static class AckVO {
         @NotNull private Long id;
     }
@@ -336,6 +354,22 @@ public class AppIotReminderController {
             return (Boolean) value;
         }
         return value != null ? Boolean.valueOf(String.valueOf(value)) : null;
+    }
+
+    private String readRuleStatus(Map<String, Object> settings) {
+        return normalizeRuleStatus(settings.get("ruleStatus") != null ? String.valueOf(settings.get("ruleStatus")) : null);
+    }
+
+    private boolean isRepeatRule(AppIotTaskRuleDO rule) {
+        String repeatType = rule != null ? rule.getRepeatType() : null;
+        return repeatType != null && !repeatType.isBlank() && !"once".equals(repeatType);
+    }
+
+    private static String normalizeRuleStatus(String status) {
+        if ("completed".equals(status) || "overdue".equals(status)) {
+            return status;
+        }
+        return "pending";
     }
 
 }

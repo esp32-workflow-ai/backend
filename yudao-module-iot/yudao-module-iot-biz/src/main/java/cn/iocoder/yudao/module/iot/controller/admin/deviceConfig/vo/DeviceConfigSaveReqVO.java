@@ -44,6 +44,9 @@ public class DeviceConfigSaveReqVO {
     @NotNull(message = "设备数据刷新频率不能为空")
     private Integer pollingIntervalMs;
 
+    @Schema(description = "久坐提醒复杂配置 JSON")
+    private String sittingConfigJson;
+
     @Schema(description = "震动强度 1-3", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "震动强度 1-3不能为空")
     private Integer vibrateLevel;

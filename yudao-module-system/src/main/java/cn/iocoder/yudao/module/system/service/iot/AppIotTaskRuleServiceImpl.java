@@ -3,12 +3,15 @@ package cn.iocoder.yudao.module.system.service.iot;
 import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotTaskRuleDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotDeviceDO;
 import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotTaskRuleMapper;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class AppIotTaskRuleServiceImpl implements AppIotTaskRuleService {
@@ -81,6 +84,13 @@ public class AppIotTaskRuleServiceImpl implements AppIotTaskRuleService {
     }
 
     @Override
+    public void updateRuleStatus(Long userId, Long id, String status) {
+        AppIotTaskRuleDO rule = getOwned(userId, id);
+        rule.setRemark(updateRuleStatusInRemark(rule.getRemark(), normalizeRuleStatus(status)));
+        ruleMapper.updateById(rule);
+    }
+
+    @Override
     public long countActiveRules(Long userId) {
         return ruleMapper.countActiveByUserId(userId);
     }
@@ -91,6 +101,32 @@ public class AppIotTaskRuleServiceImpl implements AppIotTaskRuleService {
             throw new IllegalArgumentException("规则不存在或无权操作");
         }
         return rule;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> parseAdvancedSettings(String remark) {
+        if (remark == null || remark.isBlank() || !remark.trim().startsWith("{")) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            Map<String, Object> settings = JsonUtils.parseObject(remark, Map.class);
+            return settings != null ? new LinkedHashMap<>(settings) : new LinkedHashMap<>();
+        } catch (Exception ignored) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private String updateRuleStatusInRemark(String remark, String status) {
+        Map<String, Object> settings = parseAdvancedSettings(remark);
+        settings.put("ruleStatus", status);
+        return JsonUtils.toJsonString(settings);
+    }
+
+    private String normalizeRuleStatus(String status) {
+        if ("completed".equals(status) || "overdue".equals(status)) {
+            return status;
+        }
+        return "pending";
     }
 
 }

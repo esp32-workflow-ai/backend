@@ -52,6 +52,7 @@ public enum IotDeviceMessageMethodEnum implements ArrayValuable<String> {
 
     EVENT_POST("thing.event.post", "事件上报", true),
     EVENT_PULL_CONFIG("thing.event.pull.config", "拉取配置", true),
+    EVENT_REMINDER_RULE_STATUS_POST("thing.event.reminder_rule_status.post", "待办规则状态上报", true),
 
     // ========== 设备服务调用 ==========
     // 可参考：https://help.aliyun.com/zh/iot/user-guide/device-properties-events-and-services

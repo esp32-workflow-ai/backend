@@ -33,9 +33,11 @@ import cn.iocoder.yudao.module.iot.service.device.property.IotDevicePropertyServ
 import cn.iocoder.yudao.module.iot.service.ota.IotOtaTaskRecordService;
 import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotDeviceDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotNotificationRuleDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotReminderLogDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotTaskRuleDO;
 import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotDeviceMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotNotificationRuleMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotReminderLogMapper;
 import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotTaskRuleMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -48,7 +50,11 @@ import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -89,6 +95,8 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
     private AppIotTaskRuleMapper appIotTaskRuleMapper;
     @Resource
     private AppIotNotificationRuleMapper appIotNotificationRuleMapper;
+    @Resource
+    private AppIotReminderLogMapper appIotReminderLogMapper;
 
     private static final DateTimeFormatter ESP_CONFIG_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -246,6 +254,18 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             return handlePullConfigMessage(message, device);
         }
 
+        // ESP 待办规则状态上报
+        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.EVENT_REMINDER_RULE_STATUS_POST.getMethod())) {
+            handleReminderRuleStatusMessage(message, device);
+            return null;
+        }
+
+        // ESP 普通提醒事件上报，例如久坐提醒、远程提醒
+        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.EVENT_POST.getMethod())) {
+            handleReminderEventMessage(message, device);
+            return null;
+        }
+
         // 批量上报（属性+事件+子设备）
         if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_PACK_POST.getMethod())) {
             handlePackMessage(message, device);
@@ -335,6 +355,10 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             deviceConfig.put("sittingResetMin", appDevice.getSittingResetMin());
             deviceConfig.put("oledBrightness", appDevice.getOledBrightness());
             deviceConfig.put("pollingIntervalMs", appDevice.getPollingIntervalMs());
+            deviceConfig.put("dndEnabled", Boolean.TRUE.equals(appDevice.getDndEnabled()));
+            deviceConfig.put("dndStartTime", StrUtil.blankToDefault(appDevice.getDndStartTime(), "23:00"));
+            deviceConfig.put("dndEndTime", StrUtil.blankToDefault(appDevice.getDndEndTime(), "08:00"));
+            deviceConfig.put("sittingConfigJson", appDevice.getSittingConfigJson());
             deviceConfig.put("vibrateLevel", appDevice.getVibrateLevel());
             deviceConfig.put("lightAutoOled", appDevice.getLightAutoOled());
         }
@@ -346,6 +370,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", rule.getId());
             item.put("name", rule.getName());
+            item.put("title", rule.getName());
             item.put("type", rule.getType());
             item.put("repeatType", rule.getRepeatType());
             item.put("repeatDays", rule.getRepeatDays());
@@ -357,10 +382,14 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             item.put("lightThresholdHigh", rule.getLightThresholdHigh());
             item.put("actionVibrate", rule.getActionVibrate());
             item.put("actionVibrateMs", rule.getActionVibrateMs());
+            item.put("actionVibrateDurationMs", rule.getActionVibrateMs());
             item.put("actionOled", rule.getActionOled());
             item.put("actionOledMsg", rule.getActionOledMsg());
+            item.put("actionMessage", rule.getActionOledMsg());
             item.put("actionLedBlink", StrUtil.isNotBlank(rule.getActionLedColor()));
             Map<String, Object> advancedSettings = parseRuleAdvancedSettings(rule.getRemark());
+            item.put("status", isRepeatRule(rule) ? "pending"
+                    : normalizeRuleStatus(StrUtil.toStringOrNull(advancedSettings.get("ruleStatus"))));
             putIfNotNull(item, "actionVibrateIntervalSec", readInteger(advancedSettings, "actionVibrateIntervalSec"));
             putIfNotNull(item, "actionLedIntervalSec", readInteger(advancedSettings, "actionLedIntervalSec"));
             putIfNotNull(item, "actionLedDurationMs", readInteger(advancedSettings, "actionLedDurationMs"));
@@ -391,6 +420,179 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         }
         config.put("forwardRules", forwardRules);
         return config;
+    }
+
+    private void handleReminderRuleStatusMessage(IotDeviceMessage message, IotDeviceDO device) {
+        Long ruleId = readLongParam(message.getParams(), "ruleId");
+        String status = normalizeRuleStatus(readStringParam(message.getParams(), "status"));
+        if (ruleId == null) {
+            log.warn("[handleReminderRuleStatusMessage][消息({}) 缺少 ruleId]", message.getId());
+            return;
+        }
+
+        AppIotTaskRuleDO rule = appIotTaskRuleMapper.selectById(ruleId);
+        String deviceCode = device.getProductKey() + "." + device.getDeviceName();
+        if (rule == null || !Objects.equal(rule.getDeviceId(), deviceCode)) {
+            log.warn("[handleReminderRuleStatusMessage][规则({}) 不存在或不属于设备({})]", ruleId, deviceCode);
+            return;
+        }
+
+        LocalDateTime eventTime = firstNotNull(
+                readTimeParam(message.getParams(), "startedAt"),
+                readTimeParam(message.getParams(), "finishedAt"));
+        if ("triggered".equals(readStringParam(message.getParams(), "status"))) {
+            insertReminderLog(rule, deviceCode, "triggered", eventTime);
+            advanceRepeatRuleNextTime(rule, eventTime);
+            log.info("[handleReminderRuleStatusMessage][规则({}) 已触发提醒]", ruleId);
+            return;
+        }
+
+        if (!Boolean.FALSE.equals(readBooleanParam(message.getParams(), "repeatOnce"))) {
+            Map<String, Object> settings = new LinkedHashMap<>(parseRuleAdvancedSettings(rule.getRemark()));
+            settings.put("ruleStatus", status);
+            rule.setRemark(JsonUtils.toJsonString(settings));
+            appIotTaskRuleMapper.updateById(rule);
+        }
+
+        finishReminderLog(rule, deviceCode, status, eventTime);
+        log.info("[handleReminderRuleStatusMessage][规则({}) 状态更新为({})]", ruleId, status);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void handleReminderEventMessage(IotDeviceMessage message, IotDeviceDO device) {
+        String identifier = readStringParam(message.getParams(), "identifier");
+        if (!"sitting_alert".equals(identifier) && !"reminder".equals(identifier)) {
+            return;
+        }
+
+        String deviceCode = device.getProductKey() + "." + device.getDeviceName();
+        AppIotDeviceDO appDevice = appIotDeviceMapper.selectByDeviceId(deviceCode);
+        if (appDevice == null || appDevice.getUserId() == null) {
+            log.warn("[handleReminderEventMessage][设备({}) 未绑定 APP 用户，跳过提醒日志]", deviceCode);
+            return;
+        }
+
+        Object value = readParamValue(message.getParams(), "value");
+        Map<String, Object> valueMap = value instanceof Map ? (Map<String, Object>) value : Map.of();
+        String title = firstNotBlank(StrUtil.toStringOrNull(valueMap.get("title")), readStringParam(message.getParams(), "title"), "提醒");
+        String content = firstNotBlank(StrUtil.toStringOrNull(valueMap.get("content")), readStringParam(message.getParams(), "content"), "");
+        String reminderType = resolveReminderType(identifier, title);
+        String status = firstNotBlank(readStringParam(message.getParams(), "status"), "triggered");
+        LocalDateTime eventTime = firstNotNull(readTimeParam(message.getParams(), "time"), message.getReportTime(), LocalDateTime.now());
+
+        if ("acknowledged".equals(status)) {
+            AppIotReminderLogDO latest = appIotReminderLogMapper.selectLatestTriggeredByType(
+                    appDevice.getUserId(), deviceCode, reminderType);
+            if (latest != null) {
+                latest.setStatus("acknowledged");
+                latest.setAcknowledgedAt(eventTime);
+                appIotReminderLogMapper.updateById(latest);
+                log.info("[handleReminderEventMessage][设备({}) 确认提醒日志({})]", deviceCode, latest.getId());
+                return;
+            }
+        }
+
+        AppIotReminderLogDO logDO = new AppIotReminderLogDO();
+        logDO.setTenantId(device.getTenantId());
+        logDO.setUserId(appDevice.getUserId());
+        logDO.setDeviceId(deviceCode);
+        logDO.setReminderTitle(title);
+        logDO.setReminderType(reminderType);
+        logDO.setContent(content);
+        logDO.setStatus("acknowledged".equals(status) ? "acknowledged" : "triggered");
+        logDO.setTriggeredAt(eventTime);
+        if ("acknowledged".equals(logDO.getStatus())) {
+            logDO.setAcknowledgedAt(eventTime);
+        }
+        appIotReminderLogMapper.insert(logDO);
+        log.info("[handleReminderEventMessage][设备({}) 写入提醒日志({})]", deviceCode, logDO.getId());
+    }
+
+    private void insertReminderLog(AppIotTaskRuleDO rule, String deviceCode, String ruleStatus, LocalDateTime eventTime) {
+        AppIotReminderLogDO logDO = new AppIotReminderLogDO();
+        logDO.setTenantId(rule.getTenantId());
+        logDO.setUserId(rule.getUserId());
+        logDO.setDeviceId(deviceCode);
+        logDO.setReminderId(rule.getId());
+        logDO.setReminderTitle(rule.getName());
+        logDO.setReminderType(typeToString(rule.getType()));
+        logDO.setContent(firstNotBlank(rule.getActionOledMsg(), rule.getName()));
+        logDO.setStatus(toLogStatus(ruleStatus));
+        LocalDateTime triggeredAt = firstNotNull(eventTime, LocalDateTime.now());
+        logDO.setTriggeredAt(triggeredAt);
+        if ("acknowledged".equals(logDO.getStatus())) {
+            logDO.setAcknowledgedAt(triggeredAt);
+        }
+        appIotReminderLogMapper.insert(logDO);
+    }
+
+    private void finishReminderLog(AppIotTaskRuleDO rule, String deviceCode, String ruleStatus, LocalDateTime eventTime) {
+        AppIotReminderLogDO logDO = appIotReminderLogMapper.selectLatestTriggeredByRule(rule.getUserId(), rule.getId(), deviceCode);
+        if (logDO == null) {
+            insertReminderLog(rule, deviceCode, ruleStatus, eventTime);
+            return;
+        }
+        String logStatus = toLogStatus(ruleStatus);
+        logDO.setStatus(logStatus);
+        if ("acknowledged".equals(logStatus)) {
+            logDO.setAcknowledgedAt(firstNotNull(eventTime, LocalDateTime.now()));
+        }
+        appIotReminderLogMapper.updateById(logDO);
+    }
+
+    private void advanceRepeatRuleNextTime(AppIotTaskRuleDO rule, LocalDateTime eventTime) {
+        if (!isRepeatRule(rule)) {
+            return;
+        }
+        LocalDateTime baseTime = firstNotNull(eventTime, LocalDateTime.now());
+        LocalDateTime nextTime = calculateNextRepeatTime(rule, baseTime);
+        if (nextTime == null) {
+            return;
+        }
+
+        Map<String, Object> settings = new LinkedHashMap<>(parseRuleAdvancedSettings(rule.getRemark()));
+        settings.put("ruleStatus", "pending");
+        rule.setOneTimeAt(nextTime);
+        rule.setRemark(JsonUtils.toJsonString(settings));
+        appIotTaskRuleMapper.updateById(rule);
+        log.info("[advanceRepeatRuleNextTime][周期规则({}) 下次提醒时间更新为({})]", rule.getId(), nextTime);
+    }
+
+    private LocalDateTime calculateNextRepeatTime(AppIotTaskRuleDO rule, LocalDateTime baseTime) {
+        LocalTime reminderTime = rule.getOneTimeAt() != null
+                ? rule.getOneTimeAt().toLocalTime()
+                : baseTime.toLocalTime();
+        for (int offset = 0; offset <= 14; offset++) {
+            LocalDate date = baseTime.toLocalDate().plusDays(offset);
+            LocalDateTime candidate = LocalDateTime.of(date, reminderTime);
+            if (candidate.isAfter(baseTime) && repeatRuleMatchesDate(rule, date)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private boolean repeatRuleMatchesDate(AppIotTaskRuleDO rule, LocalDate date) {
+        String repeatType = StrUtil.blankToDefault(rule.getRepeatType(), "once");
+        int weekday = date.getDayOfWeek().getValue();
+        if ("daily".equals(repeatType)) {
+            return true;
+        }
+        if ("weekdays".equals(repeatType)) {
+            return weekday >= 1 && weekday <= 5;
+        }
+        if ("weekends".equals(repeatType)) {
+            return weekday == 6 || weekday == 7;
+        }
+        if ("custom".equals(repeatType)) {
+            return StrUtil.contains(rule.getRepeatDays(), String.valueOf(weekday));
+        }
+        return false;
+    }
+
+    private boolean isRepeatRule(AppIotTaskRuleDO rule) {
+        String repeatType = rule != null ? rule.getRepeatType() : null;
+        return StrUtil.isNotBlank(repeatType) && !"once".equals(repeatType);
     }
 
     @SuppressWarnings("unchecked")
@@ -431,6 +633,70 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         return value != null ? Boolean.valueOf(String.valueOf(value)) : null;
     }
 
+    private Long readLongParam(Object params, String key) {
+        Object value = readParamValue(params, key);
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        if (value instanceof String && StrUtil.isNotBlank((String) value)) {
+            return Long.valueOf((String) value);
+        }
+        return null;
+    }
+
+    private Boolean readBooleanParam(Object params, String key) {
+        Object value = readParamValue(params, key);
+        if (value instanceof Boolean) {
+            return (Boolean) value;
+        }
+        return value != null ? Boolean.valueOf(String.valueOf(value)) : null;
+    }
+
+    private LocalDateTime readTimeParam(Object params, String key) {
+        Long timestamp = readLongParam(params, key);
+        if (timestamp == null || timestamp <= 0) {
+            return null;
+        }
+        long millis = timestamp < 10_000_000_000L ? timestamp * 1000 : timestamp;
+        return LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault());
+    }
+
+    private String normalizeRuleStatus(String status) {
+        if ("completed".equals(status) || "overdue".equals(status) || "triggered".equals(status)) {
+            return status;
+        }
+        return "pending";
+    }
+
+    private String toLogStatus(String ruleStatus) {
+        if ("completed".equals(ruleStatus)) {
+            return "acknowledged";
+        }
+        if ("overdue".equals(ruleStatus)) {
+            return "overdue";
+        }
+        return "triggered";
+    }
+
+    private String typeToString(Integer type) {
+        if (type == null) {
+            return "custom";
+        }
+        return switch (type) {
+            case 1 -> "sitting";
+            case 2 -> "drink";
+            case 3 -> "rest";
+            default -> "custom";
+        };
+    }
+
+    private String resolveReminderType(String identifier, String title) {
+        if ("sitting_alert".equals(identifier) || StrUtil.contains(title, "久坐")) {
+            return "sitting";
+        }
+        return "custom";
+    }
+
     @SuppressWarnings("unchecked")
     private String readStringParam(Object params, String key) {
         Object value = readParamValue(params, key);
@@ -461,6 +727,16 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
     private String firstNotBlank(String... values) {
         for (String value : values) {
             if (StrUtil.isNotBlank(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    @SafeVarargs
+    private final <T> T firstNotNull(T... values) {
+        for (T value : values) {
+            if (value != null) {
                 return value;
             }
         }
