@@ -26,12 +26,25 @@ public interface DeviceConfigMapper extends BaseMapperX<DeviceConfigDO> {
                 .eqIfPresent(DeviceConfigDO::getSittingAlertMin, reqVO.getSittingAlertMin())
                 .eqIfPresent(DeviceConfigDO::getSittingResetMin, reqVO.getSittingResetMin())
                 .eqIfPresent(DeviceConfigDO::getOledBrightness, reqVO.getOledBrightness())
+                .eqIfPresent(DeviceConfigDO::getPollingIntervalMs, reqVO.getPollingIntervalMs())
                 .eqIfPresent(DeviceConfigDO::getVibrateLevel, reqVO.getVibrateLevel())
                 .eqIfPresent(DeviceConfigDO::getLightAutoOled, reqVO.getLightAutoOled())
                 .eqIfPresent(DeviceConfigDO::getOnlineStatus, reqVO.getOnlineStatus())
                 .betweenIfPresent(DeviceConfigDO::getLastHeartbeatTime, reqVO.getLastHeartbeatTime())
                 .betweenIfPresent(DeviceConfigDO::getCreateTime, reqVO.getCreateTime())
                 .orderByDesc(DeviceConfigDO::getId));
+    }
+
+    default List<DeviceConfigDO> selectListByUserId(Long userId) {
+        return selectList(new LambdaQueryWrapperX<DeviceConfigDO>()
+                .eq(DeviceConfigDO::getUserId, userId)
+                .orderByDesc(DeviceConfigDO::getId));
+    }
+
+    default DeviceConfigDO selectByUserIdAndDeviceId(Long userId, String deviceId) {
+        return selectOne(new LambdaQueryWrapperX<DeviceConfigDO>()
+                .eq(DeviceConfigDO::getUserId, userId)
+                .eq(DeviceConfigDO::getDeviceId, deviceId));
     }
 
 }

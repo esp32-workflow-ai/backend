@@ -1,6 +1,13 @@
 server:
   port: 48080
 
+--- ################### ai 相关 #####################
+iot:
+  ai:
+    agent-url: http://127.0.0.1:8000
+    # 供Python使用的密钥
+    internal-secret: vFYnmTovQFO2gHAv1HznWIfTF79oQE3p
+
 --- #################### 数据库相关配置 ####################
 spring:
   autoconfigure:
@@ -39,7 +46,7 @@ spring:
         time-between-eviction-runs-millis: 60000 # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位：毫秒（1 分钟）
         min-evictable-idle-time-millis: 600000 # 配置一个连接在池中最小生存的时间，单位：毫秒（10 分钟）
         max-evictable-idle-time-millis: 1800000 # 配置一个连接在池中最大生存的时间，单位：毫秒（30 分钟）
-        validation-query: SELECT 1 FROM DUAL # 配置检测连接是否有效
+        validation-query: SELECT 1 # 配置检测连接是否有效
         test-while-idle: true
         test-on-borrow: false
         test-on-return: false
@@ -48,28 +55,27 @@ spring:
       primary: master
       datasource:
         master:
-          url: jdbc:mysql://100.64.0.9:3306/ruoyi-vue-pro?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true
-          username: root
+          url: jdbc:postgresql://100.64.0.9:15432/postgres
+          username: postgres
           password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX
-        slave: # 模拟从库，可根据自己需要修改
+        timescaledb: # IoT 时序数据库（PostgreSQL + TimescaleDB）
           lazy: true # 开启懒加载，保证启动速度
-          url: jdbc:mysql://100.64.0.9:3306/ruoyi-vue-pro?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&nullCatalogMeansCurrent=true
-          username: root
-          password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX
-        tdengine: # IoT 数据库（需要 IoT 物联网再开启噢！设备消息历史功能）
-          lazy: true # 开启懒加载，保证启动速度
-          url: jdbc:TAOS-WS://100.64.0.9:6041/ruoyi_vue_pro?varcharAsString=true
-          driver-class-name: com.taosdata.jdbc.ws.WebSocketDriver
-          username: root
+          url: jdbc:postgresql://100.64.0.9:15432/postgres
+          driver-class-name: org.postgresql.Driver
+          username: postgres
           password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX
           druid:
-            validation-query: SELECT SERVER_STATUS() # TDengine 数据源的有效性检查 SQL
+            validation-query: SELECT 1 # TimescaleDB 数据源的有效性检查 SQL
+            test-on-borrow: true # 借出连接前验证
+            keep-alive: true # 开启保活，定期 ping 空闲连接
+            keep-alive-between-time-millis: 120000 # 每 120s ping 一次；必须 > timeBetweenEvictionRunsMillis(60s)
+            min-evictable-idle-time-millis: 300000 # 空闲连接最短存活 5 分钟
 
   # Redis 配置。Redisson 默认的配置足够使用，一般不需要进行调优
   redis:
     host: 100.64.0.9 # 地址
-    port: 6379 # 端口
-    database: 10 # 数据库索引
+    port: 16379 # 端口
+    database: 0 # 数据库索引
     password: haxQGVIj2yE9EwtuEIJG7SMGIIuDAny04fUOss5wojQWRjlkOX # 密码
 
 --- #################### 定时任务相关配置 ####################
@@ -159,29 +165,31 @@ logging:
     name: ${user.home}/logs/${spring.application.name}.log # 日志文件名，全路径
   level:
     # 配置自己写的 MyBatis Mapper 打印日志
-    cn.iocoder.yudao.module.bpm.dal.mysql: debug
-    cn.iocoder.yudao.module.infra.dal.mysql: debug
-    cn.iocoder.yudao.module.infra.dal.mysql.logger.ApiErrorLogMapper: INFO # 配置 ApiErrorLogMapper 的日志级别为 info，避免和 GlobalExceptionHandler 重复打印
-    cn.iocoder.yudao.module.infra.dal.mysql.job.JobLogMapper: INFO # 配置 JobLogMapper 的日志级别为 info
-    cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper: INFO # 配置 FileConfigMapper 的日志级别为 info
-    cn.iocoder.yudao.module.pay.dal.mysql: debug
-    cn.iocoder.yudao.module.pay.dal.mysql.notify.PayNotifyTaskMapper: INFO # 配置 PayNotifyTaskMapper 的日志级别为 info
-    cn.iocoder.yudao.module.system.dal.mysql: debug
-    cn.iocoder.yudao.module.system.dal.mysql.sms.SmsChannelMapper: INFO # 配置 SmsChannelMapper 的日志级别为 info
-    cn.iocoder.yudao.module.tool.dal.mysql: debug
-    cn.iocoder.yudao.module.member.dal.mysql: debug
-    cn.iocoder.yudao.module.trade.dal.mysql: debug
-    cn.iocoder.yudao.module.promotion.dal.mysql: debug
-    cn.iocoder.yudao.module.statistics.dal.mysql: debug
-    cn.iocoder.yudao.module.crm.dal.mysql: debug
-    cn.iocoder.yudao.module.erp.dal.mysql: debug
-    cn.iocoder.yudao.module.mes.dal.mysql: debug
-    cn.iocoder.yudao.module.wms.dal.mysql: debug
-    cn.iocoder.yudao.module.iot.dal.mysql: debug
-    cn.iocoder.yudao.module.iot.dal.tdengine: DEBUG
-    cn.iocoder.yudao.module.iot.service.rule: debug
-    cn.iocoder.yudao.module.ai.dal.mysql: debug
-    cn.iocoder.yudao.module.im.dal.mysql: debug
+    cn.iocoder.yudao.framework.apilog.core.interceptor.ApiAccessLogInterceptor: ERROR
+    cn.iocoder.yudao.module.iot.mq.consumer.rule.IotSceneRuleMessageSubscriber: ERROR
+    cn.iocoder.yudao.module.bpm.dal.mysql: ERROR
+    cn.iocoder.yudao.module.infra.dal.mysql: ERROR
+    cn.iocoder.yudao.module.infra.dal.mysql.logger.ApiErrorLogMapper: ERROR # 配置 ApiErrorLogMapper 的日志级别为 info，避免和 GlobalExceptionHandler 重复打印
+    cn.iocoder.yudao.module.infra.dal.mysql.job.JobLogMapper: ERROR # 配置 JobLogMapper 的日志级别为 info
+    cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper: ERROR # 配置 FileConfigMapper 的日志级别为 info
+    cn.iocoder.yudao.module.pay.dal.mysql: ERROR
+    cn.iocoder.yudao.module.pay.dal.mysql.notify.PayNotifyTaskMapper: ERROR # 配置 PayNotifyTaskMapper 的日志级别为 info
+    cn.iocoder.yudao.module.system.dal.mysql: ERROR
+    cn.iocoder.yudao.module.system.dal.mysql.sms.SmsChannelMapper: ERROR # 配置 SmsChannelMapper 的日志级别为 info
+    cn.iocoder.yudao.module.tool.dal.mysql: ERROR
+    cn.iocoder.yudao.module.member.dal.mysql: ERROR
+    cn.iocoder.yudao.module.trade.dal.mysql: ERROR
+    cn.iocoder.yudao.module.promotion.dal.mysql: ERROR
+    cn.iocoder.yudao.module.statistics.dal.mysql: ERROR
+    cn.iocoder.yudao.module.crm.dal.mysql: ERROR
+    cn.iocoder.yudao.module.erp.dal.mysql: ERROR
+    cn.iocoder.yudao.module.mes.dal.mysql: ERROR
+    cn.iocoder.yudao.module.wms.dal.mysql: ERROR
+    cn.iocoder.yudao.module.iot.dal.mysql: ERROR
+    cn.iocoder.yudao.module.iot.dal.timescaledb: ERROR
+    cn.iocoder.yudao.module.iot.service.rule: ERROR
+    cn.iocoder.yudao.module.ai.dal.mysql: ERROR
+    cn.iocoder.yudao.module.im.dal.mysql: ERROR
     org.springframework.context.support.PostProcessorRegistrationDelegate: ERROR # TODO 芋艿：先禁用，Spring Boot 3.X 存在部分错误的 WARN 提示
 
 debug: false

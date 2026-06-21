@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * Database 的 {@link IotDataRuleAction} 实现类
  *
  * 通过 JDBC 连接数据库，将设备消息写入指定表。
- * 支持 MySQL、PostgreSQL、Oracle、SQL Server、DM 达梦等数据库，
+ * 支持 PostgreSQL、Oracle、SQL Server、DM 达梦等数据库，
  * HikariCP 会根据 JDBC URL 自动加载对应的驱动。
  *
  * @author HUIHUI

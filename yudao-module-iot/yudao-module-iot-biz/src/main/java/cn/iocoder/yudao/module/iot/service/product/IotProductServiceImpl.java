@@ -149,7 +149,7 @@ public class IotProductServiceImpl implements IotProductService {
         // 1. 校验存在
         validateProductExists(id);
 
-        // 2. 更新为发布状态，需要创建产品超级表数据模型
+        // 2. 更新为发布状态，需要创建产品hypertable数据模型
         // TODO @芋艿：【待定 001】1）是否需要操作后，在 redis 进行缓存，实现一个“快照”的情况，类似 tl；
         if (Objects.equals(status, IotProductStatusEnum.PUBLISHED.getStatus())) {
             devicePropertyDataService.defineDevicePropertyData(id);
@@ -187,7 +187,7 @@ public class IotProductServiceImpl implements IotProductService {
                 IotProductStatusEnum.PUBLISHED.getStatus());
         log.info("[syncProductPropertyTable][开始同步，已发布产品数量({})]", products.size());
 
-        // 2. 遍历同步 TDengine 表结构（创建产品超级表数据模型）
+        // 2. 遍历同步 Timescale 表结构（创建产品hypertable数据模型）
         int successCount = 0;
         for (IotProductDO product : products) {
             try {

@@ -108,8 +108,8 @@ public interface ErrorCodeConstants {
     // ========== 设备配置 1-050-100-000 ==========
     ErrorCode DEVICE_CONFIG_NOT_EXISTS = new ErrorCode(1_050_100_000, "设备配置不存在");
 
-    // ========== 健康统计 1-050-101-000 ==========
-    ErrorCode HEALTH_STATS_NOT_EXISTS = new ErrorCode(1_050_101_000, "健康统计不存在");
+    // ========== 终端统计 1-050-101-000 ==========
+    ErrorCode TERMINAL_STATS_NOT_EXISTS = new ErrorCode(1_050_101_000, "终端统计不存在");
 
     // ========== 消息转发规则 1-050-102-000 ==========
     ErrorCode NOTIFICATION_RULE_NOT_EXISTS = new ErrorCode(1_050_102_000, "消息转发规则不存在");

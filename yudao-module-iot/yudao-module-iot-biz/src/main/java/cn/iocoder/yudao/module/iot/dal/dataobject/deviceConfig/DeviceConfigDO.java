@@ -57,13 +57,17 @@ public class DeviceConfigDO extends BaseDO {
      */
     private Integer oledBrightness;
     /**
+     * 设备数据刷新频率(毫秒)
+     */
+    private Integer pollingIntervalMs;
+    /**
      * 震动强度 1-3
      */
     private Integer vibrateLevel;
     /**
-     * 光感自动调OLED亮度
+     * 光感自动调OLED亮度 0关 1开
      */
-    private Boolean lightAutoOled;
+    private Integer lightAutoOled;
     /**
      * 0离线 1在线
      */

@@ -1,0 +1,18 @@
+package cn.iocoder.yudao.module.system.controller.admin.account.vo;
+
+import lombok.Data;
+
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotEmpty;
+import java.util.List;
+
+@Data
+public class VerifyImageCheckReqVO {
+
+    @NotBlank(message = "验证码编号不能为空")
+    private String uuid;
+
+    @NotEmpty(message = "请选择验证码坐标")
+    private List<VerifyPointVO> pointArr;
+
+}

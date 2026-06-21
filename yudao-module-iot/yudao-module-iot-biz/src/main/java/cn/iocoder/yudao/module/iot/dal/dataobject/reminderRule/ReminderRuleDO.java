@@ -12,8 +12,8 @@ import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
  *
  * @author penguin
  */
-@TableName("penguin_iot_reminder_rule")
-@KeySequence("penguin_iot_reminder_rule_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
+@TableName("penguin_iot_task_rule")
+@KeySequence("penguin_iot_task_rule_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
@@ -52,6 +52,14 @@ public class ReminderRuleDO extends BaseDO {
      */
     private String cronExpr;
     /**
+     * 触发间隔（分钟）
+     */
+    private Integer triggerMinutes;
+    /**
+     * 重复类型：once/daily/weekdays/weekends/custom
+     */
+    private String repeatType;
+    /**
      * 光照下限(环境类型)
      */
     private Integer lightThresholdLow;
@@ -64,6 +72,10 @@ public class ReminderRuleDO extends BaseDO {
      */
     private String repeatDays;
     /**
+     * 单次提醒时间
+     */
+    private LocalDateTime oneTimeAt;
+    /**
      * 生效开始时间
      */
     private LocalTime activeStartTime;
@@ -74,11 +86,19 @@ public class ReminderRuleDO extends BaseDO {
     /**
      * 是否震动
      */
-    private Boolean actionVibrate;
+    private Integer actionVibrate;
     /**
      * 震动时长(ms)
      */
     private Integer actionVibrateMs;
+    /**
+     * 蜂鸣器
+     */
+    private Integer actionBuzzer;
+    /**
+     * 是否 OLED 显示
+     */
+    private Integer actionOled;
     /**
      * OLED显示文字
      */

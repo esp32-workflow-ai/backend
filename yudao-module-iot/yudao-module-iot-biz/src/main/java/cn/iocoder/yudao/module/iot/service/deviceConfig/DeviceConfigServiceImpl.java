@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.iot.service.deviceConfig;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import org.springframework.validation.annotation.Validated;
@@ -9,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import cn.iocoder.yudao.module.iot.controller.admin.deviceConfig.vo.*;
 import cn.iocoder.yudao.module.iot.dal.dataobject.deviceConfig.DeviceConfigDO;
+import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
+import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
+import cn.iocoder.yudao.module.iot.core.enums.device.IotDeviceStateEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -32,10 +36,14 @@ public class DeviceConfigServiceImpl implements DeviceConfigService {
     @Resource
     private DeviceConfigMapper deviceConfigMapper;
 
+    @Resource
+    private IotDeviceService deviceService;
+
     @Override
     public Long createDeviceConfig(DeviceConfigSaveReqVO createReqVO) {
-        // 插入
+        // 插入（新设备默认离线）
         DeviceConfigDO deviceConfig = BeanUtils.toBean(createReqVO, DeviceConfigDO.class);
+        deviceConfig.setOnlineStatus(0);
         deviceConfigMapper.insert(deviceConfig);
 
         // 返回
@@ -79,7 +87,25 @@ public class DeviceConfigServiceImpl implements DeviceConfigService {
 
     @Override
     public PageResult<DeviceConfigDO> getDeviceConfigPage(DeviceConfigPageReqVO pageReqVO) {
-        return deviceConfigMapper.selectPage(pageReqVO);
+        PageResult<DeviceConfigDO> page = deviceConfigMapper.selectPage(pageReqVO);
+        // 实时同步在线状态：从 iot_device 读取真实 state，避免 onlineStatus 字段过时
+        page.getList().forEach(config -> {
+            if (StrUtil.isBlank(config.getDeviceId())) {
+                return;
+            }
+            String[] parts = config.getDeviceId().split("\\.", 2);
+            if (parts.length != 2) {
+                return;
+            }
+            try {
+                IotDeviceDO device = deviceService.getDeviceFromCache(parts[0], parts[1]);
+                if (device != null) {
+                    config.setOnlineStatus(IotDeviceStateEnum.ONLINE.getState().equals(device.getState()) ? 1 : 0);
+                }
+            } catch (Exception ignored) {
+            }
+        });
+        return page;
     }
 
 }

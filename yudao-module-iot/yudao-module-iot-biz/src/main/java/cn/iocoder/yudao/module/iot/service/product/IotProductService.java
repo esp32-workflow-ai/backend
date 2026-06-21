@@ -150,9 +150,9 @@ public interface IotProductService {
     void validateProductsExist(Collection<Long> ids);
 
     /**
-     * 同步产品的 TDengine 表结构
+     * 同步产品的 Timescale 表结构
      *
-     * 目的：当 MySQL 和 TDengine 不同步时，强制将已发布产品的表结构同步到 TDengine 中
+     * 目的：当 MySQL 和 Timescale 不同步时，强制将已发布产品的表结构同步到 Timescale 中
      */
     void syncProductPropertyTable();
 

@@ -40,16 +40,19 @@ public class DeviceConfigSaveReqVO {
     @NotNull(message = "OLED亮度 0-255不能为空")
     private Integer oledBrightness;
 
+    @Schema(description = "设备数据刷新频率(毫秒)", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotNull(message = "设备数据刷新频率不能为空")
+    private Integer pollingIntervalMs;
+
     @Schema(description = "震动强度 1-3", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "震动强度 1-3不能为空")
     private Integer vibrateLevel;
 
-    @Schema(description = "光感自动调OLED亮度", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "光感自动调OLED亮度 0关 1开", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "光感自动调OLED亮度不能为空")
-    private Boolean lightAutoOled;
+    private Integer lightAutoOled;
 
-    @Schema(description = "0离线 1在线", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
-    @NotNull(message = "0离线 1在线不能为空")
+    @Schema(description = "0离线 1在线", example = "0")
     private Integer onlineStatus;
 
     @Schema(description = "最后心跳时间")

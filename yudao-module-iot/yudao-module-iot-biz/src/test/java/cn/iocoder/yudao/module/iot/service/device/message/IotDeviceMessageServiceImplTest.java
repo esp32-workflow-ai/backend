@@ -10,7 +10,7 @@ import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 import cn.iocoder.yudao.module.iot.core.mq.producer.IotDeviceMessageProducer;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceMessageDO;
-import cn.iocoder.yudao.module.iot.dal.tdengine.IotDeviceMessageMapper;
+import cn.iocoder.yudao.module.iot.dal.timescaledb.IotDeviceMessageMapper;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.device.property.IotDevicePropertyService;
 import cn.iocoder.yudao.module.iot.service.ota.IotOtaTaskRecordService;
@@ -34,7 +34,7 @@ import static org.mockito.Mockito.*;
 /**
  * {@link IotDeviceMessageServiceImpl} 的单元测试
  *
- * 注：TDengine 数据源没有 embedded 替代，mapper 与依赖 service 走 mock；
+ * 注：TimescaleDB 数据源没有 embedded 替代，mapper 与依赖 service 走 mock；
  * handleUpstreamDeviceMessage 与 sendDeviceMessage 下行成功路径依赖 SpringUtil.getBean 的自调用
  * createDeviceLogAsync，更适合放到集成测试，本类不展开。
  *
@@ -56,30 +56,30 @@ public class IotDeviceMessageServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private IotDeviceMessageProducer deviceMessageProducer;
 
-    // ========== defineDeviceMessageStable ==========
+    // ========== defineDeviceMessageTable ==========
 
     @Test
     public void testDefineDeviceMessageStable_whenTableExists_skipCreate() {
-        // 准备：showSTable 返回非空 → 表已存在
-        when(deviceMessageMapper.showSTable()).thenReturn("device_message");
+        // 准备：showTable 返回非空 → 表已存在
+        when(deviceMessageMapper.showTable()).thenReturn("device_message");
 
         // 调用
-        service.defineDeviceMessageStable();
+        service.defineDeviceMessageTable();
 
-        // 断言：跳过 createSTable
-        verify(deviceMessageMapper, never()).createSTable();
+        // 断言：跳过 createTable
+        verify(deviceMessageMapper, never()).createTable();
     }
 
     @Test
     public void testDefineDeviceMessageStable_whenTableMissing_create() {
-        // 准备：showSTable 返回空 → 表不存在
-        when(deviceMessageMapper.showSTable()).thenReturn("");
+        // 准备：showTable 返回空 → 表不存在
+        when(deviceMessageMapper.showTable()).thenReturn("");
 
         // 调用
-        service.defineDeviceMessageStable();
+        service.defineDeviceMessageTable();
 
-        // 断言：触发 createSTable
-        verify(deviceMessageMapper, times(1)).createSTable();
+        // 断言：触发 createTable
+        verify(deviceMessageMapper, times(1)).createTable();
     }
 
     // ========== createDeviceLogAsync ==========

@@ -2,57 +2,69 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="cn.iocoder.yudao.module.iot.dal.tdengine.IotDeviceMessageMapper">
+<mapper namespace="cn.iocoder.yudao.module.iot.dal.timescaledb.IotDeviceMessageMapper">
 
-    <update id="createSTable">
-        CREATE STABLE IF NOT EXISTS device_message (
-            ts TIMESTAMP,
-            id NCHAR(50),
-            report_time TIMESTAMP,
+    <update id="createTable">
+        CREATE EXTENSION IF NOT EXISTS timescaledb;
+        CREATE TABLE IF NOT EXISTS device_message (
+            ts TIMESTAMPTZ NOT NULL,
+            id VARCHAR(50) NOT NULL,
+            report_time TIMESTAMPTZ,
+            device_id BIGINT NOT NULL,
             tenant_id BIGINT,
-            server_id NCHAR(50),
-            upstream BOOL,
-            reply BOOL,
-            identifier NCHAR(100),
-            request_id NCHAR(50),
-            method NCHAR(100),
+            server_id VARCHAR(50),
+            upstream BOOLEAN,
+            reply BOOLEAN,
+            identifier VARCHAR(100),
+            request_id VARCHAR(50),
+            method VARCHAR(100),
             params VARCHAR(8192),
             data VARCHAR(8192),
             code INT,
-            msg NCHAR(256)
-        ) TAGS (
-            device_id BIGINT
-        )
+            msg VARCHAR(256),
+            PRIMARY KEY (device_id, ts, id)
+        );
+        SELECT create_hypertable('device_message', 'ts', if_not_exists => TRUE)
     </update>
 
-    <select id="showSTable" resultType="String">
-        SHOW STABLES LIKE 'device_message'
+    <select id="showTable" resultType="String">
+        SELECT to_regclass('public.device_message')::text
     </select>
 
     <insert id="insert">
-        INSERT INTO device_message_${deviceId} (
-            ts, id, report_time, tenant_id, server_id,
+        INSERT INTO device_message (
+            ts, id, report_time, device_id, tenant_id, server_id,
             upstream, reply, identifier, request_id, method,
             params, data, code, msg
         )
-        USING device_message
-        TAGS (#{deviceId})
         VALUES (
-            #{ts}, #{id}, #{reportTime}, #{tenantId},  #{serverId},
-            #{upstream}, #{reply}, #{identifier}, #{requestId}, #{method}, 
+            to_timestamp(#{ts} / 1000.0), #{id}, to_timestamp(#{reportTime} / 1000.0), #{deviceId}, #{tenantId}, #{serverId},
+            #{upstream}, #{reply}, #{identifier}, #{requestId}, #{method},
             #{params}, #{data}, #{code}, #{msg}
         )
     </insert>
 
     <select id="selectPage" resultType="cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceMessageDO">
-        SELECT ts, id, report_time, tenant_id, server_id,
-               upstream, reply, identifier, request_id, method, 
+        SELECT (EXTRACT(EPOCH FROM ts) * 1000)::BIGINT AS ts,
+               id,
+               (EXTRACT(EPOCH FROM report_time) * 1000)::BIGINT AS report_time,
+               device_id, tenant_id, server_id,
+               upstream, reply, identifier, request_id, method,
                params, data, code, msg
-        FROM device_message_${reqVO.deviceId}
+        FROM device_message
         <where>
-            <if test="reqVO.method != null and reqVO.method != ''">
-                AND method = #{reqVO.method}
-            </if>
+            device_id = #{reqVO.deviceId}
+            <choose>
+                <when test="reqVO.methods != null and reqVO.methods.size() > 0">
+                    AND method IN
+                    <foreach collection="reqVO.methods" item="method" open="(" close=")" separator=",">
+                        #{method}
+                    </foreach>
+                </when>
+                <when test="reqVO.method != null and reqVO.method != ''">
+                    AND method = #{reqVO.method}
+                </when>
+            </choose>
             <if test="reqVO.upstream != null">
                 AND upstream = #{reqVO.upstream}
             </if>
@@ -67,12 +79,16 @@
     </select>
 
     <select id="selectListByRequestIdsAndReply" resultType="cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceMessageDO">
-        SELECT ts, id, report_time, tenant_id, server_id,
-               upstream, reply, identifier, request_id, method, 
+        SELECT (EXTRACT(EPOCH FROM ts) * 1000)::BIGINT AS ts,
+               id,
+               (EXTRACT(EPOCH FROM report_time) * 1000)::BIGINT AS report_time,
+               device_id, tenant_id, server_id,
+               upstream, reply, identifier, request_id, method,
                params, data, code, msg
-        FROM device_message_${deviceId}
-        WHERE reply = #{reply}
-        AND request_id IN
+        FROM device_message
+        WHERE device_id = #{deviceId}
+          AND reply = #{reply}
+          AND request_id IN
         <foreach collection="requestIds" item="requestId" open="(" close=")" separator=",">
             #{requestId}
         </foreach>
@@ -84,26 +100,26 @@
         FROM device_message
         <where>
             <if test="createTime != null">
-                AND ts >= #{createTime}
+                AND ts &gt;= to_timestamp(#{createTime} / 1000.0)
             </if>
         </where>
     </select>
 
     <select id="selectDeviceMessageCountGroupByDate" resultType="java.util.Map">
         SELECT
-            TIMETRUNCATE(ts, 1h) AS time,
+            time_bucket('1 hour', ts) AS time,
             SUM(CASE WHEN upstream = true THEN 1 ELSE 0 END) AS upstream_count,
             SUM(CASE WHEN upstream = false THEN 1 ELSE 0 END) AS downstream_count
         FROM device_message
         <where>
             <if test="startTime != null">
-                AND ts >= #{startTime}
+                AND ts &gt;= to_timestamp(#{startTime} / 1000.0)
             </if>
             <if test="endTime != null">
-                AND ts &lt;= #{endTime}
+                AND ts &lt;= to_timestamp(#{endTime} / 1000.0)
             </if>
         </where>
-        GROUP BY TIMETRUNCATE(ts, 1h)
+        GROUP BY time_bucket('1 hour', ts)
     </select>
 
 </mapper>

@@ -5,12 +5,14 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessagePageReqVO;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessageMethodRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessageRespPairVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessageRespVO;
 import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceMessageSendReqVO;
+import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceMessageDO;
-import cn.iocoder.yudao.module.iot.dal.tdengine.IotDeviceMessageMapper;
+import cn.iocoder.yudao.module.iot.dal.timescaledb.IotDeviceMessageMapper;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.device.message.IotDeviceMessageService;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +46,17 @@ public class IotDeviceMessageController {
     private IotThingModelService thingModelService;
     @Resource
     private IotDeviceMessageMapper deviceMessageMapper;
+
+    @GetMapping("/methods")
+    @Operation(summary = "获得设备消息方法列表")
+    @PreAuthorize("@ss.hasPermission('iot:device:message-query')")
+    public CommonResult<List<IotDeviceMessageMethodRespVO>> getDeviceMessageMethods() {
+        return success(convertList(Arrays.asList(IotDeviceMessageMethodEnum.values()), method ->
+                new IotDeviceMessageMethodRespVO()
+                        .setMethod(method.getMethod())
+                        .setName(method.getName())
+                        .setUpstream(method.getUpstream())));
+    }
 
     @GetMapping("/page")
     @Operation(summary = "获得设备消息分页")

@@ -68,6 +68,13 @@ public class AppMemberUserController {
         return success(true);
     }
 
+    @PutMapping("/update-password-by-old")
+    @Operation(summary = "使用旧密码修改用户密码")
+    public CommonResult<Boolean> updateUserPasswordByOld(@RequestBody @Valid AppMemberUserUpdatePasswordByOldReqVO reqVO) {
+        userService.updateUserPasswordByOld(getLoginUserId(), reqVO);
+        return success(true);
+    }
+
     @PutMapping("/reset-password")
     @Operation(summary = "重置密码", description = "用户忘记密码时使用")
     @PermitAll

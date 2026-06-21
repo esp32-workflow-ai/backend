@@ -142,7 +142,7 @@ public class IotProductController {
     }
 
     @PostMapping("/sync-property-table")
-    @Operation(summary = "同步产品属性表结构到 TDengine")
+    @Operation(summary = "同步产品属性表结构到 Timescale")
     @PreAuthorize("@ss.hasPermission('iot:product:update')")
     public CommonResult<Boolean> syncProductPropertyTable() {
         productService.syncProductPropertyTable();

@@ -21,11 +21,18 @@ import java.util.List;
 public interface IotDeviceMessageService {
 
     /**
-     * 初始化设备消息的 TDengine 超级表
+     * 初始化设备消息的 TimescaleDB 表
      *
      * 系统启动时，会自动初始化一次
      */
-    void defineDeviceMessageStable();
+    void defineDeviceMessageTable();
+
+    /**
+     * 异步记录设备消息日志
+     *
+     * @param message 消息
+     */
+    void createDeviceLogAsync(IotDeviceMessage message);
 
     /**
      * 发送设备消息

@@ -34,7 +34,7 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
                 .likeIfPresent(IotDeviceDO::getNickname, reqVO.getNickname())
                 .eqIfPresent(IotDeviceDO::getState, reqVO.getStatus())
                 .eqIfPresent(IotDeviceDO::getGatewayId, reqVO.getGatewayId())
-                .apply(ObjectUtil.isNotNull(reqVO.getGroupId()), "FIND_IN_SET(" + reqVO.getGroupId() + ",group_ids) > 0")
+                .apply(ObjectUtil.isNotNull(reqVO.getGroupId()), "(',' || group_ids || ',') LIKE '%," + reqVO.getGroupId() + ",%'")
                 .orderByDesc(IotDeviceDO::getId));
     }
 
@@ -72,7 +72,7 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
 
     default Long selectCountByGroupId(Long groupId) {
         return selectCount(new LambdaQueryWrapperX<IotDeviceDO>()
-                .apply("FIND_IN_SET(" + groupId + ",group_ids) > 0"));
+                .apply("(',' || group_ids || ',') LIKE '%," + groupId + ",%'"));
     }
 
     default Long selectCountByCreateTime(@Nullable LocalDateTime createTime) {
@@ -97,11 +97,12 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
      */
     default Map<Long, Integer> selectDeviceCountMapByProductId() {
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<IotDeviceDO>()
-                .select("product_id AS productId", "COUNT(1) AS deviceCount")
+                .select("product_id AS product_id", "COUNT(1) AS device_count")
                 .groupBy("product_id"));
+
         return result.stream().collect(Collectors.toMap(
-            map -> Long.valueOf(map.get("productId").toString()),
-            map -> Integer.valueOf(map.get("deviceCount").toString())
+            map -> Long.valueOf(map.get("product_id").toString()),
+            map -> Integer.valueOf(map.get("device_count").toString())
         ));
     }
 
@@ -112,11 +113,11 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
      */
     default Map<Integer, Long> selectDeviceCountGroupByState() {
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<IotDeviceDO>()
-                .select("state", "COUNT(1) AS deviceCount")
+                .select("state", "COUNT(1) AS device_count")
                 .groupBy("state"));
         return result.stream().collect(Collectors.toMap(
             map -> Integer.valueOf(map.get("state").toString()),
-            map -> Long.valueOf(map.get("deviceCount").toString())
+            map -> Long.valueOf(map.get("device_count").toString())
         ));
     }
 

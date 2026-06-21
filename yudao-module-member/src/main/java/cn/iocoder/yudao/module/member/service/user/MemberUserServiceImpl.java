@@ -5,9 +5,11 @@ import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.*;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.TerminalEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.*;
@@ -201,6 +203,16 @@ public class MemberUserServiceImpl implements MemberUserService {
     }
 
     @Override
+    public void updateUserPasswordByOld(Long userId, AppMemberUserUpdatePasswordByOldReqVO reqVO) {
+        MemberUserDO user = validateUserExists(userId);
+        if (!isPasswordMatch(reqVO.getOldPassword(), user.getPassword())) {
+            throw exception(USER_PASSWORD_FAILED);
+        }
+        memberUserMapper.updateById(MemberUserDO.builder().id(userId)
+                .password(passwordEncoder.encode(reqVO.getNewPassword())).build());
+    }
+
+    @Override
     public void resetUserPassword(AppMemberUserResetPasswordReqVO reqVO) {
         // 检验用户是否存在
         MemberUserDO user = validateUserExists(reqVO.getMobile());
@@ -239,6 +251,36 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public Long createUser(MemberUserCreateReqVO createReqVO) {
+        // 校验手机、邮箱唯一
+        validateMobileUnique(null, createReqVO.getMobile());
+        validateEmailUnique(null, createReqVO.getEmail());
+
+        // 插入用户。后台新增用户需要管理员设置初始密码，避免生成随机密码后无法登录。
+        MemberUserDO user = MemberUserConvert.INSTANCE.convert(createReqVO);
+        user.setPassword(encodePassword(createReqVO.getPassword()));
+        user.setRegisterIp(getClientIP());
+        user.setRegisterTerminal(TerminalEnum.H5.getTerminal());
+        user.setPoint(ObjectUtil.defaultIfNull(user.getPoint(), 0));
+        user.setExperience(ObjectUtil.defaultIfNull(user.getExperience(), 0));
+        if (StrUtil.isEmpty(user.getNickname())) {
+            user.setNickname("用户" + RandomUtil.randomNumbers(6));
+        }
+        memberUserMapper.insert(user);
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+
+            @Override
+            public void afterCommit() {
+                memberUserProducer.sendUserCreateMessage(user.getId());
+            }
+
+        });
+        return user.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateUser(MemberUserUpdateReqVO updateReqVO) {
         // 校验存在
         validateUserExists(updateReqVO.getId());
@@ -247,9 +289,22 @@ public class MemberUserServiceImpl implements MemberUserService {
         // 校验邮箱唯一
         validateEmailUnique(updateReqVO.getId(), updateReqVO.getEmail());
 
-        // 更新
+        // 更新。密码只允许走后台修改密码接口，避免普通字段更新把明文密码写入数据库。
         MemberUserDO updateObj = MemberUserConvert.INSTANCE.convert(updateReqVO);
+        updateObj.setPassword(null);
         memberUserMapper.updateById(updateObj);
+    }
+
+    @Override
+    public void updateUserPassword(Long id, String password) {
+        validateUserExists(id);
+        memberUserMapper.updateById(MemberUserDO.builder().id(id).password(encodePassword(password)).build());
+    }
+
+    @Override
+    public void deleteUser(Long id) {
+        validateUserExists(id);
+        memberUserMapper.deleteById(id);
     }
 
     @VisibleForTesting

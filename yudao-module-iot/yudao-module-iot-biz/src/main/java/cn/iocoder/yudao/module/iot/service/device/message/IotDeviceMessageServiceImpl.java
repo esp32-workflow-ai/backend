@@ -5,6 +5,7 @@ import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -16,6 +17,7 @@ import cn.iocoder.yudao.module.iot.controller.admin.device.vo.message.IotDeviceM
 import cn.iocoder.yudao.module.iot.controller.admin.statistics.vo.IotStatisticsDeviceMessageReqVO;
 import cn.iocoder.yudao.module.iot.controller.admin.statistics.vo.IotStatisticsDeviceMessageSummaryByDateRespVO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
+import cn.iocoder.yudao.module.iot.core.enums.device.IotDeviceStateEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 import cn.iocoder.yudao.module.iot.core.mq.producer.IotDeviceMessageProducer;
 import cn.iocoder.yudao.module.iot.core.topic.IotDeviceIdentity;
@@ -25,10 +27,16 @@ import cn.iocoder.yudao.module.iot.core.topic.property.IotDevicePropertyPostReqD
 import cn.iocoder.yudao.module.iot.core.util.IotDeviceMessageUtils;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDeviceMessageDO;
-import cn.iocoder.yudao.module.iot.dal.tdengine.IotDeviceMessageMapper;
+import cn.iocoder.yudao.module.iot.dal.timescaledb.IotDeviceMessageMapper;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.device.property.IotDevicePropertyService;
 import cn.iocoder.yudao.module.iot.service.ota.IotOtaTaskRecordService;
+import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotDeviceDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotNotificationRuleDO;
+import cn.iocoder.yudao.module.system.dal.dataobject.iot.AppIotTaskRuleDO;
+import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotDeviceMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotNotificationRuleMapper;
+import cn.iocoder.yudao.module.system.dal.mysql.iot.AppIotTaskRuleMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.google.common.base.Objects;
@@ -41,8 +49,12 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.CRC32;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -71,20 +83,28 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
 
     @Resource
     private IotDeviceMessageProducer deviceMessageProducer;
+    @Resource
+    private AppIotDeviceMapper appIotDeviceMapper;
+    @Resource
+    private AppIotTaskRuleMapper appIotTaskRuleMapper;
+    @Resource
+    private AppIotNotificationRuleMapper appIotNotificationRuleMapper;
+
+    private static final DateTimeFormatter ESP_CONFIG_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @Override
-    public void defineDeviceMessageStable() {
-        if (StrUtil.isNotEmpty(deviceMessageMapper.showSTable())) {
-            log.info("[defineDeviceMessageStable][设备消息超级表已存在，创建跳过]");
+    public void defineDeviceMessageTable() {
+        if (StrUtil.isNotEmpty(deviceMessageMapper.showTable())) {
+            log.info("[defineDeviceMessageTable][设备消息hypertable已存在，创建跳过]");
             return;
         }
-        log.info("[defineDeviceMessageStable][设备消息超级表不存在，创建开始...]");
-        deviceMessageMapper.createSTable();
-        log.info("[defineDeviceMessageStable][设备消息超级表不存在，创建成功]");
+        log.info("[defineDeviceMessageTable][设备消息hypertable不存在，创建开始...]");
+        deviceMessageMapper.createTable();
+        log.info("[defineDeviceMessageTable][设备消息hypertable不存在，创建成功]");
     }
 
     @Async
-    void createDeviceLogAsync(IotDeviceMessage message) {
+    public void createDeviceLogAsync(IotDeviceMessage message) {
         IotDeviceMessageDO messageDO = BeanUtils.toBean(message, IotDeviceMessageDO.class)
                 .setUpstream(IotDeviceMessageUtils.isUpstreamMessage(message))
                 .setReply(IotDeviceMessageUtils.isReplyMessage(message))
@@ -209,15 +229,23 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             Assert.notEmpty(stateStr, "设备状态不能为空");
             Integer state = Integer.valueOf(stateStr);
             deviceService.updateDeviceState(device, state);
+            syncAppDeviceOnlineInfo(device, state, message);
             return null;
         }
 
         // 属性上报（兼容 thing.property.post 和 thing.event.property.post 两种 method）
         if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod())
                 || Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_EVENT_POST.getMethod())) {
+            syncAppDeviceOnlineInfo(device, IotDeviceStateEnum.ONLINE.getState(), message);
             devicePropertyService.saveDeviceProperty(device, message);
             return null;
         }
+
+        // esp 配置拉取
+        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.EVENT_PULL_CONFIG.getMethod())) {
+            return handlePullConfigMessage(message, device);
+        }
+
         // 批量上报（属性+事件+子设备）
         if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_PACK_POST.getMethod())) {
             handlePackMessage(message, device);
@@ -249,6 +277,205 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         }
 
         return null;
+    }
+
+    private void syncAppDeviceOnlineInfo(IotDeviceDO device, Integer state, IotDeviceMessage message) {
+        String deviceCode = device.getProductKey() + "." + device.getDeviceName();
+        AppIotDeviceDO appDevice = appIotDeviceMapper.selectByDeviceId(deviceCode);
+        if (appDevice == null) {
+            return;
+        }
+
+        boolean online = IotDeviceStateEnum.ONLINE.getState().equals(state);
+        appDevice.setOnlineStatus(online ? 1 : 0);
+        if (online) {
+            appDevice.setLastHeartbeatTime(LocalDateTime.now());
+        }
+
+        String ipAddress = firstNotBlank(
+                readStringParam(message.getParams(), "ipAddress"),
+                readStringParam(message.getParams(), "ip"));
+        if (StrUtil.isNotBlank(ipAddress)) {
+            appDevice.setIpAddress(ipAddress);
+        }
+
+        String firmwareVersion = firstNotBlank(
+                readStringParam(message.getParams(), "firmwareVersion"),
+                readStringParam(message.getParams(), "firmware"));
+        if (StrUtil.isNotBlank(firmwareVersion)) {
+            appDevice.setFirmwareVersion(firmwareVersion);
+        }
+
+        appIotDeviceMapper.updateById(appDevice);
+    }
+
+    private Map<String, Object> handlePullConfigMessage(IotDeviceMessage message, IotDeviceDO device) {
+        String deviceCode = device.getProductKey() + "." + device.getDeviceName();
+        Map<String, Object> config = buildEspConfig(deviceCode);
+        String serverStateCode = calculateStateCode(config);
+        String clientStateCode = readStringParam(message.getParams(), "stateCode");
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("stateCode", serverStateCode);
+        result.put("serverEpochMs", System.currentTimeMillis());
+        result.put("needUpdate", StrUtil.isBlank(clientStateCode) || !Objects.equal(clientStateCode, serverStateCode));
+        if (Boolean.TRUE.equals(result.get("needUpdate"))) {
+            result.put("config", config);
+        }
+        return result;
+    }
+
+    private Map<String, Object> buildEspConfig(String deviceCode) {
+        Map<String, Object> config = new LinkedHashMap<>();
+
+        AppIotDeviceDO appDevice = appIotDeviceMapper.selectByDeviceId(deviceCode);
+        Map<String, Object> deviceConfig = new LinkedHashMap<>();
+        if (appDevice != null) {
+            deviceConfig.put("sittingAlertMin", appDevice.getSittingAlertMin());
+            deviceConfig.put("sittingResetMin", appDevice.getSittingResetMin());
+            deviceConfig.put("oledBrightness", appDevice.getOledBrightness());
+            deviceConfig.put("pollingIntervalMs", appDevice.getPollingIntervalMs());
+            deviceConfig.put("vibrateLevel", appDevice.getVibrateLevel());
+            deviceConfig.put("lightAutoOled", appDevice.getLightAutoOled());
+        }
+        config.put("device", deviceConfig);
+
+        List<AppIotTaskRuleDO> ruleList = appIotTaskRuleMapper.selectActiveByDeviceId(deviceCode);
+        List<Map<String, Object>> rules = new ArrayList<>(ruleList.size());
+        for (AppIotTaskRuleDO rule : ruleList) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", rule.getId());
+            item.put("name", rule.getName());
+            item.put("type", rule.getType());
+            item.put("repeatType", rule.getRepeatType());
+            item.put("repeatDays", rule.getRepeatDays());
+            item.put("oneTimeAt", formatDateTime(rule.getOneTimeAt()));
+            item.put("activeStartTime", rule.getActiveStartTime() != null ? rule.getActiveStartTime().toString() : null);
+            item.put("activeEndTime", rule.getActiveEndTime() != null ? rule.getActiveEndTime().toString() : null);
+            item.put("triggerMinutes", rule.getTriggerMinutes());
+            item.put("lightThresholdLow", rule.getLightThresholdLow());
+            item.put("lightThresholdHigh", rule.getLightThresholdHigh());
+            item.put("actionVibrate", rule.getActionVibrate());
+            item.put("actionVibrateMs", rule.getActionVibrateMs());
+            item.put("actionOled", rule.getActionOled());
+            item.put("actionOledMsg", rule.getActionOledMsg());
+            item.put("actionLedBlink", StrUtil.isNotBlank(rule.getActionLedColor()));
+            Map<String, Object> advancedSettings = parseRuleAdvancedSettings(rule.getRemark());
+            putIfNotNull(item, "actionVibrateIntervalSec", readInteger(advancedSettings, "actionVibrateIntervalSec"));
+            putIfNotNull(item, "actionLedIntervalSec", readInteger(advancedSettings, "actionLedIntervalSec"));
+            putIfNotNull(item, "actionLedDurationMs", readInteger(advancedSettings, "actionLedDurationMs"));
+            putIfNotNull(item, "reminderTotalDurationSec", readInteger(advancedSettings, "reminderTotalDurationSec"));
+            putIfNotNull(item, "remindUntilAck", readBoolean(advancedSettings, "remindUntilAck"));
+            rules.add(item);
+        }
+        config.put("rules", rules);
+
+        List<AppIotNotificationRuleDO> forwardRuleList = appIotNotificationRuleMapper.selectActiveByDeviceId(deviceCode);
+        List<Map<String, Object>> forwardRules = new ArrayList<>(forwardRuleList.size());
+        for (AppIotNotificationRuleDO rule : forwardRuleList) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", rule.getId());
+            item.put("name", rule.getName());
+            item.put("appName", rule.getAppName());
+            item.put("appPackage", rule.getAppPackage());
+            item.put("keyword", rule.getKeyword());
+            item.put("titleFilter", rule.getTitleFilter());
+            item.put("subtitleFilter", rule.getSubtitleFilter());
+            item.put("sender", rule.getSender());
+            item.put("actionVibrate", rule.getActionVibrate());
+            item.put("actionOled", rule.getActionOled());
+            item.put("actionOledMsg", rule.getActionOledMsg());
+            item.put("actionLedBlink", StrUtil.isNotBlank(rule.getActionLedColor()));
+            item.put("priority", rule.getPriority());
+            forwardRules.add(item);
+        }
+        config.put("forwardRules", forwardRules);
+        return config;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> parseRuleAdvancedSettings(String remark) {
+        if (StrUtil.isBlank(remark) || !StrUtil.startWith(remark.trim(), "{")) {
+            return Map.of();
+        }
+        try {
+            Map<String, Object> settings = JsonUtils.parseObject(remark, Map.class);
+            return settings != null ? settings : Map.of();
+        } catch (Exception ignored) {
+            return Map.of();
+        }
+    }
+
+    private void putIfNotNull(Map<String, Object> target, String key, Object value) {
+        if (value != null) {
+            target.put(key, value);
+        }
+    }
+
+    private Integer readInteger(Map<String, Object> settings, String key) {
+        Object value = settings.get(key);
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        if (value instanceof String && StrUtil.isNotBlank((String) value)) {
+            return Integer.valueOf((String) value);
+        }
+        return null;
+    }
+
+    private Boolean readBoolean(Map<String, Object> settings, String key) {
+        Object value = settings.get(key);
+        if (value instanceof Boolean) {
+            return (Boolean) value;
+        }
+        return value != null ? Boolean.valueOf(String.valueOf(value)) : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String readStringParam(Object params, String key) {
+        Object value = readParamValue(params, key);
+        return StrUtil.toStringOrNull(value);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object readParamValue(Object params, String key) {
+        if (params == null) {
+            return null;
+        }
+        if (params instanceof Map) {
+            Map<String, Object> map = (Map<String, Object>) params;
+            Object value = map.get(key);
+            if (value != null) {
+                return value;
+            }
+            Object properties = map.get("properties");
+            return properties instanceof Map ? ((Map<String, Object>) properties).get(key) : null;
+        }
+        try {
+            return ReflectUtil.getFieldValue(params, key);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String firstNotBlank(String... values) {
+        for (String value : values) {
+            if (StrUtil.isNotBlank(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String calculateStateCode(Map<String, Object> config) {
+        byte[] bytes = JsonUtils.toJsonByte(config);
+        CRC32 crc32 = new CRC32();
+        crc32.update(bytes, 0, bytes.length);
+        return Long.toHexString(crc32.getValue());
+    }
+
+    private String formatDateTime(LocalDateTime time) {
+        return time != null ? ESP_CONFIG_TIME_FORMATTER.format(time) : null;
     }
 
     // ========== 批量上报处理方法 ==========
@@ -378,8 +605,8 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         });
     }
 
-    private IotDeviceMessageServiceImpl getSelf() {
-        return SpringUtil.getBean(getClass());
+    private IotDeviceMessageService getSelf() {
+        return SpringUtil.getBean(IotDeviceMessageService.class);
     }
 
 }

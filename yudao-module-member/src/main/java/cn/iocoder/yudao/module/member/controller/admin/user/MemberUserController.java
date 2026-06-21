@@ -51,11 +51,35 @@ public class MemberUserController {
     @Resource
     private MemberPointRecordService memberPointRecordService;
 
+    @PostMapping("/create")
+    @Operation(summary = "创建会员用户")
+    @PreAuthorize("@ss.hasPermission('member:user:create')")
+    public CommonResult<Long> createUser(@Valid @RequestBody MemberUserCreateReqVO createReqVO) {
+        return success(memberUserService.createUser(createReqVO));
+    }
+
     @PutMapping("/update")
     @Operation(summary = "更新会员用户")
     @PreAuthorize("@ss.hasPermission('member:user:update')")
     public CommonResult<Boolean> updateUser(@Valid @RequestBody MemberUserUpdateReqVO updateReqVO) {
         memberUserService.updateUser(updateReqVO);
+        return success(true);
+    }
+
+    @PutMapping("/update-password")
+    @Operation(summary = "修改会员用户密码")
+    @PreAuthorize("@ss.hasAnyPermissions('member:user:update', 'member:user:update-password')")
+    public CommonResult<Boolean> updateUserPassword(@Valid @RequestBody MemberUserUpdatePasswordReqVO updateReqVO) {
+        memberUserService.updateUserPassword(updateReqVO.getId(), updateReqVO.getPassword());
+        return success(true);
+    }
+
+    @DeleteMapping("/delete")
+    @Operation(summary = "删除会员用户")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasAnyPermissions('member:user:update', 'member:user:delete')")
+    public CommonResult<Boolean> deleteUser(@RequestParam("id") Long id) {
+        memberUserService.deleteUser(id);
         return success(true);
     }
 

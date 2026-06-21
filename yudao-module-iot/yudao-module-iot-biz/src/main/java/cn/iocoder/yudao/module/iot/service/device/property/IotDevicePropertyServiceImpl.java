@@ -18,10 +18,10 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.thingmodel.model.dataType.Thin
 import cn.iocoder.yudao.module.iot.dal.redis.device.DevicePropertyRedisDAO;
 import cn.iocoder.yudao.module.iot.dal.redis.device.DeviceReportTimeRedisDAO;
 import cn.iocoder.yudao.module.iot.dal.redis.device.DeviceServerIdRedisDAO;
-import cn.iocoder.yudao.module.iot.dal.tdengine.IotDevicePropertyMapper;
+import cn.iocoder.yudao.module.iot.dal.timescaledb.IotDevicePropertyMapper;
 import cn.iocoder.yudao.module.iot.enums.thingmodel.IotDataSpecsDataTypeEnum;
 import cn.iocoder.yudao.module.iot.enums.thingmodel.IotThingModelTypeEnum;
-import cn.iocoder.yudao.module.iot.framework.tdengine.core.TDengineTableField;
+import cn.iocoder.yudao.module.iot.framework.timescaledb.core.TimescaleTableField;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.product.IotProductService;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
@@ -48,20 +48,18 @@ import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.getBigD
 public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
 
     /**
-     * 物模型的数据类型，与 TDengine 数据类型的映射关系
-     *
-     * @see <a href="https://docs.taosdata.com/reference/taos-sql/data-type/">TDEngine 数据类型</a>
+     * 物模型的数据类型，与 PostgreSQL/TimescaleDB 数据类型的映射关系。
      */
     private static final Map<String, String> TYPE_MAPPING = MapUtil.<String, String>builder()
-            .put(IotDataSpecsDataTypeEnum.INT.getDataType(), TDengineTableField.TYPE_INT)
-            .put(IotDataSpecsDataTypeEnum.FLOAT.getDataType(), TDengineTableField.TYPE_FLOAT)
-            .put(IotDataSpecsDataTypeEnum.DOUBLE.getDataType(), TDengineTableField.TYPE_DOUBLE)
-            .put(IotDataSpecsDataTypeEnum.ENUM.getDataType(), TDengineTableField.TYPE_TINYINT)
-            .put(IotDataSpecsDataTypeEnum.BOOL.getDataType(), TDengineTableField.TYPE_TINYINT)
-            .put(IotDataSpecsDataTypeEnum.TEXT.getDataType(), TDengineTableField.TYPE_VARCHAR)
-            .put(IotDataSpecsDataTypeEnum.DATE.getDataType(), TDengineTableField.TYPE_TIMESTAMP)
-            .put(IotDataSpecsDataTypeEnum.STRUCT.getDataType(), TDengineTableField.TYPE_VARCHAR)
-            .put(IotDataSpecsDataTypeEnum.ARRAY.getDataType(), TDengineTableField.TYPE_VARCHAR)
+            .put(IotDataSpecsDataTypeEnum.INT.getDataType(), TimescaleTableField.TYPE_INTEGER)
+            .put(IotDataSpecsDataTypeEnum.FLOAT.getDataType(), TimescaleTableField.TYPE_REAL)
+            .put(IotDataSpecsDataTypeEnum.DOUBLE.getDataType(), TimescaleTableField.TYPE_DOUBLE)
+            .put(IotDataSpecsDataTypeEnum.ENUM.getDataType(), TimescaleTableField.TYPE_SMALLINT)
+            .put(IotDataSpecsDataTypeEnum.BOOL.getDataType(), TimescaleTableField.TYPE_SMALLINT)
+            .put(IotDataSpecsDataTypeEnum.TEXT.getDataType(), TimescaleTableField.TYPE_VARCHAR)
+            .put(IotDataSpecsDataTypeEnum.DATE.getDataType(), TimescaleTableField.TYPE_TIMESTAMPTZ)
+            .put(IotDataSpecsDataTypeEnum.STRUCT.getDataType(), TimescaleTableField.TYPE_VARCHAR)
+            .put(IotDataSpecsDataTypeEnum.ARRAY.getDataType(), TimescaleTableField.TYPE_VARCHAR)
             .build();
 
     @Resource
@@ -92,40 +90,40 @@ public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
         List<IotThingModelDO> thingModels = filterList(thingModelService.getThingModelListByProductId(productId),
                 thingModel -> IotThingModelTypeEnum.PROPERTY.getType().equals(thingModel.getType()));
         // 1.2 解析 DB 里的字段
-        List<TDengineTableField> oldFields = new ArrayList<>();
+        List<TimescaleTableField> oldFields = new ArrayList<>();
         try {
-            oldFields.addAll(devicePropertyMapper.getProductPropertySTableFieldList(product.getId()));
+            oldFields.addAll(devicePropertyMapper.getProductPropertyTableFieldList(product.getId()));
         } catch (Exception e) {
-            if (!e.getMessage().contains("Table does not exist")) {
+            if (!e.getMessage().contains("does not exist")) {
                 throw e;
             }
         }
 
         // 2.1 情况一：如果是新增的时候，需要创建表
-        List<TDengineTableField> newFields = buildTableFieldList(thingModels);
+        List<TimescaleTableField> newFields = buildTableFieldList(thingModels);
         if (CollUtil.isEmpty(oldFields)) {
             if (CollUtil.isEmpty(newFields)) {
                 log.info("[defineDevicePropertyData][productId({}) 没有需要定义的属性]", productId);
                 return;
             }
-            devicePropertyMapper.createProductPropertySTable(product.getId(), newFields);
+            devicePropertyMapper.createProductPropertyTable(product.getId(), newFields);
             return;
         }
         // 2.2 情况二：如果是修改的时候，需要更新表
-        devicePropertyMapper.alterProductPropertySTable(product.getId(), oldFields, newFields);
+        devicePropertyMapper.alterProductPropertyTable(product.getId(), oldFields, newFields);
     }
 
-    private List<TDengineTableField> buildTableFieldList(List<IotThingModelDO> thingModels) {
+    private List<TimescaleTableField> buildTableFieldList(List<IotThingModelDO> thingModels) {
         return convertList(thingModels, thingModel -> {
-            TDengineTableField field = new TDengineTableField(
-                    StrUtil.toUnderlineCase(thingModel.getIdentifier()), // TDengine 字段默认都是小写
+            TimescaleTableField field = new TimescaleTableField(
+                    StrUtil.toUnderlineCase(thingModel.getIdentifier()), // Timescale 字段默认都是小写
                     TYPE_MAPPING.get(thingModel.getProperty().getDataType()));
             String dataType = thingModel.getProperty().getDataType();
             if (Objects.equals(dataType, IotDataSpecsDataTypeEnum.TEXT.getDataType())) {
                 field.setLength(((ThingModelDateOrTextDataSpecs) thingModel.getProperty().getDataSpecs()).getLength());
             } else if (ObjectUtils.equalsAny(dataType, IotDataSpecsDataTypeEnum.STRUCT.getDataType(),
                     IotDataSpecsDataTypeEnum.ARRAY.getDataType())) {
-                field.setLength(TDengineTableField.LENGTH_VARCHAR);
+                field.setLength(TimescaleTableField.LENGTH_VARCHAR);
             }
             return field;
         });
@@ -214,9 +212,11 @@ public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
     @Override
     public List<IotDevicePropertyRespVO> getHistoryDevicePropertyList(IotDevicePropertyHistoryListReqVO listReqVO) {
         try {
+            IotDeviceDO device = deviceService.validateDeviceExists(listReqVO.getDeviceId());
+            listReqVO.setProductId(device.getProductId());
             return devicePropertyMapper.selectListByHistory(listReqVO);
         } catch (Exception exception) {
-            if (exception.getMessage().contains("Table does not exist")) {
+            if (exception.getMessage().contains("does not exist")) {
                 return Collections.emptyList();
             }
             throw exception;

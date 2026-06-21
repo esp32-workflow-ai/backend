@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.member.service.user;
 import cn.iocoder.yudao.framework.common.enums.TerminalEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.validation.Mobile;
+import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.*;
@@ -115,6 +116,14 @@ public interface MemberUserService {
     void updateUserPassword(Long userId, AppMemberUserUpdatePasswordReqVO reqVO);
 
     /**
+     * 【会员】使用旧密码修改密码
+     *
+     * @param userId 用户编号
+     * @param reqVO  请求信息
+     */
+    void updateUserPasswordByOld(Long userId, AppMemberUserUpdatePasswordByOldReqVO reqVO);
+
+    /**
      * 【会员】忘记密码
      *
      * @param reqVO 请求信息
@@ -131,11 +140,34 @@ public interface MemberUserService {
     boolean isPasswordMatch(String rawPassword, String encodedPassword);
 
     /**
+     * 【管理员】创建会员用户
+     *
+     * @param createReqVO 创建信息
+     * @return 用户编号
+     */
+    Long createUser(@Valid MemberUserCreateReqVO createReqVO);
+
+    /**
      * 【管理员】更新会员用户
      *
      * @param updateReqVO 更新信息
      */
     void updateUser(@Valid MemberUserUpdateReqVO updateReqVO);
+
+    /**
+     * 【管理员】修改会员用户密码
+     *
+     * @param id 用户编号
+     * @param password 新密码
+     */
+    void updateUserPassword(Long id, String password);
+
+    /**
+     * 【管理员】删除会员用户
+     *
+     * @param id 用户编号
+     */
+    void deleteUser(Long id);
 
     /**
      * 【管理员】获得会员用户分页

@@ -44,13 +44,17 @@ public class DeviceConfigRespVO {
     @ExcelProperty("OLED亮度 0-255")
     private Integer oledBrightness;
 
+    @Schema(description = "设备数据刷新频率(毫秒)", requiredMode = Schema.RequiredMode.REQUIRED)
+    @ExcelProperty("设备数据刷新频率(毫秒)")
+    private Integer pollingIntervalMs;
+
     @Schema(description = "震动强度 1-3", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("震动强度 1-3")
     private Integer vibrateLevel;
 
-    @Schema(description = "光感自动调OLED亮度", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "光感自动调OLED亮度 0关 1开", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("光感自动调OLED亮度")
-    private Boolean lightAutoOled;
+    private Integer lightAutoOled;
 
     @Schema(description = "0离线 1在线", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @ExcelProperty("0离线 1在线")

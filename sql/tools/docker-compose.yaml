@@ -30,7 +30,7 @@ services:
             --lower_case_table_names=1
 
     postgres:
-        image: postgres:14.2
+        image: timescale/timescaledb:latest-pg18
         restart: unless-stopped
         environment:
             POSTGRES_USER: root
@@ -43,6 +43,7 @@ services:
             # 注入初始化脚本
             - ../postgresql/quartz.sql:/docker-entrypoint-initdb.d/quartz.sql:ro
             - ../postgresql/ruoyi-vue-pro.sql:/docker-entrypoint-initdb.d/ruoyi-vue-pro.sql:ro
+            - ../postgresql/penguin_iot.sql:/docker-entrypoint-initdb.d/penguin_iot.sql:ro
 
     oracle:
         image: gvenzl/oracle-xe:18-slim-faststart

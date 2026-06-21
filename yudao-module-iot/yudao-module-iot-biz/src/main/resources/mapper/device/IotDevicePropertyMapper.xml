@@ -2,60 +2,76 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="cn.iocoder.yudao.module.iot.dal.tdengine.IotDevicePropertyMapper">
+<mapper namespace="cn.iocoder.yudao.module.iot.dal.timescaledb.IotDevicePropertyMapper">
 
-    <select id="getProductPropertySTableFieldList" resultType="cn.iocoder.yudao.module.iot.framework.tdengine.core.TDengineTableField">
-        DESCRIBE product_property_${productId}
+    <select id="getProductPropertyTableFieldList" resultType="cn.iocoder.yudao.module.iot.framework.timescaledb.core.TimescaleTableField">
+        SELECT
+            column_name AS field,
+            CASE
+                WHEN data_type = 'character varying' THEN 'VARCHAR'
+                WHEN data_type = 'timestamp with time zone' THEN 'TIMESTAMPTZ'
+                WHEN data_type = 'timestamp without time zone' THEN 'TIMESTAMP'
+                WHEN data_type = 'boolean' THEN 'BOOLEAN'
+                WHEN data_type = 'smallint' THEN 'SMALLINT'
+                WHEN data_type = 'integer' THEN 'INTEGER'
+                WHEN data_type = 'real' THEN 'REAL'
+                WHEN data_type = 'double precision' THEN 'DOUBLE PRECISION'
+                ELSE UPPER(data_type)
+            END AS type,
+            character_maximum_length AS length
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'product_property_${productId}'
+        ORDER BY ordinal_position
     </select>
 
-    <update id="createProductPropertySTable">
-        CREATE STABLE product_property_${productId} (
-            ts TIMESTAMP,
-            report_time TIMESTAMP,
+    <update id="createProductPropertyTable">
+        CREATE EXTENSION IF NOT EXISTS timescaledb;
+        CREATE TABLE IF NOT EXISTS product_property_${productId} (
+            ts TIMESTAMPTZ NOT NULL,
+            report_time TIMESTAMPTZ,
+            device_id BIGINT NOT NULL,
         <foreach item="field" collection="fields" separator=",">
             ${field.field} ${field.type}
             <if test="field.length != null and field.length > 0">
                 (${field.length})
             </if>
         </foreach>
-        )
-        TAGS (
-            device_id BIGINT
-        )
+            ,PRIMARY KEY (device_id, ts)
+        );
+        SELECT create_hypertable('product_property_${productId}', 'ts', if_not_exists => TRUE)
     </update>
 
-    <update id="alterProductPropertySTableAddField">
-        ALTER STABLE product_property_${productId}
+    <update id="alterProductPropertyTableAddField">
+        ALTER TABLE product_property_${productId}
         ADD COLUMN ${field.field} ${field.type}
         <if test="field.length != null and field.length > 0">
             (${field.length})
         </if>
     </update>
 
-    <update id="alterProductPropertySTableModifyField">
-        ALTER STABLE product_property_${productId}
-        MODIFY COLUMN ${field.field} ${field.type}
+    <update id="alterProductPropertyTableModifyField">
+        ALTER TABLE product_property_${productId}
+        ALTER COLUMN ${field.field} TYPE ${field.type}
         <if test="field.length != null and field.length > 0">
             (${field.length})
         </if>
     </update>
 
-    <update id="alterProductPropertySTableDropField">
-        ALTER STABLE product_property_${productId}
+    <update id="alterProductPropertyTableDropField">
+        ALTER TABLE product_property_${productId}
         DROP COLUMN ${field.field}
     </update>
 
     <insert id="insert">
-        INSERT INTO device_property_${device.id}
-        USING product_property_${device.productId}
-        TAGS ('${device.id}')
-        (ts, report_time,
+        INSERT INTO product_property_${device.productId}
+        (ts, report_time, device_id,
         <foreach item="key" collection="properties.keys" separator=",">
             ${@cn.hutool.core.util.StrUtil@toUnderlineCase(key)}
         </foreach>
         )
         VALUES
-        (#{ts}, #{reportTime},
+        (to_timestamp(#{ts} / 1000.0), to_timestamp(#{reportTime} / 1000.0), #{device.id},
         <foreach item="value" collection="properties.values" separator=",">
             #{value}
         </foreach>
@@ -63,16 +79,31 @@
     </insert>
 
     <select id="describeSuperTable" resultType="java.util.Map">
-        DESCRIBE product_property_${productId}
+        SELECT *
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'product_property_${productId}'
+    </select>
+
+    <select id="selectSensorHistory" resultType="java.util.Map">
+        SELECT (EXTRACT(EPOCH FROM ts) * 1000)::BIGINT AS record_time, temperature, humidity, light_level
+        FROM product_property_${productId}
+        WHERE device_id = #{deviceId}
+          AND ts &gt;= to_timestamp(#{startTime} / 1000.0)
+          AND ts &lt;= to_timestamp(#{endTime} / 1000.0)
+        ORDER BY ts DESC
+        LIMIT 500
     </select>
 
     <select id="selectListByHistory"
             resultType="cn.iocoder.yudao.module.iot.controller.admin.device.vo.property.IotDevicePropertyRespVO">
-        SELECT ${@cn.hutool.core.util.StrUtil@toUnderlineCase(reqVO.identifier)} AS `value`, ts AS update_time
-        FROM device_property_${reqVO.deviceId}
+        SELECT ${@cn.hutool.core.util.StrUtil@toUnderlineCase(reqVO.identifier)} AS value,
+               (EXTRACT(EPOCH FROM ts) * 1000)::BIGINT AS update_time
+        FROM product_property_${reqVO.productId}
         WHERE ${@cn.hutool.core.util.StrUtil@toUnderlineCase(reqVO.identifier)} IS NOT NULL
-          AND ts BETWEEN ${@cn.hutool.core.date.LocalDateTimeUtil@toEpochMilli(reqVO.times[0])}
-            AND ${@cn.hutool.core.date.LocalDateTimeUtil@toEpochMilli(reqVO.times[1])}
+          AND device_id = #{reqVO.deviceId}
+          AND ts BETWEEN to_timestamp(${@cn.hutool.core.date.LocalDateTimeUtil@toEpochMilli(reqVO.times[0])} / 1000.0)
+            AND to_timestamp(${@cn.hutool.core.date.LocalDateTimeUtil@toEpochMilli(reqVO.times[1])} / 1000.0)
         ORDER BY ts DESC
     </select>
 

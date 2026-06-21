@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.iot.dal.dataobject.device.IotDevicePropertyDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.thingmodel.IotThingModelDO;
 import cn.iocoder.yudao.module.iot.dal.dataobject.thingmodel.model.ThingModelProperty;
 import cn.iocoder.yudao.module.iot.dal.redis.device.DevicePropertyRedisDAO;
-import cn.iocoder.yudao.module.iot.dal.tdengine.IotDevicePropertyMapper;
+import cn.iocoder.yudao.module.iot.dal.timescaledb.IotDevicePropertyMapper;
 import cn.iocoder.yudao.module.iot.enums.thingmodel.IotDataSpecsDataTypeEnum;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
 import org.junit.jupiter.api.Test;
@@ -86,7 +86,7 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         service.saveDeviceProperty(device, message);
 
-        // 断言：没有合法属性，不会写入 TDengine 与 Redis
+        // 断言：没有合法属性，不会写入 TimescaleDB 与 Redis
         verify(devicePropertyMapper, never()).insert(any(), any(), anyLong(), anyLong());
         verify(deviceDataRedisDAO, never()).putAll(anyLong(), any());
     }
@@ -112,7 +112,7 @@ public class IotDevicePropertyServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testSaveDeviceProperty_skipNullValue() {
-        // 准备参数：属性值为空，不能写入 TDengine 与 Redis
+        // 准备参数：属性值为空，不能写入 TimescaleDB 与 Redis
         IotDeviceDO device = buildDevice();
         IotThingModelDO thingModel = buildThingModel("Temperature", IotDataSpecsDataTypeEnum.INT.getDataType());
         Map<String, Object> params = new HashMap<>();

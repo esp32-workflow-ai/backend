@@ -10,6 +10,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
@@ -25,6 +27,10 @@ public class IotDeviceMessagePageReqVO extends PageParam {
     @InEnum(IotDeviceMessageMethodEnum.class)
     private String method;
 
+    @Schema(description = "消息类型列表", example = "[\"thing.property.post\", \"thing.event.post\"]")
+    @InEnum(IotDeviceMessageMethodEnum.class)
+    private List<String> methods;
+
     @Schema(description = "是否上行", example = "true")
     private Boolean upstream;
 
@@ -38,5 +44,29 @@ public class IotDeviceMessagePageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     @Size(min = 2, max = 2, message = "请选择时间范围")
     private LocalDateTime[] times;
+
+    public void setMethod(String method) {
+        this.method = normalizeMethod(method);
+    }
+
+    public void setMethods(List<String> methods) {
+        this.methods = methods == null ? null : methods.stream()
+                .map(this::normalizeMethod)
+                .collect(Collectors.toList());
+    }
+
+    private String normalizeMethod(String method) {
+        if (method == null) {
+            return null;
+        }
+        String result = method.trim();
+        while (result.startsWith("/")) {
+            result = result.substring(1);
+        }
+        while (result.endsWith("/")) {
+            result = result.substring(0, result.length() - 1);
+        }
+        return result.replace('/', '.');
+    }
 
 }
