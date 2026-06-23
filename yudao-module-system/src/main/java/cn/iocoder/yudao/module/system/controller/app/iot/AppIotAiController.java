@@ -144,21 +144,21 @@ public class AppIotAiController {
         return success(response);
     }
 
-    @PostMapping("/verify_code")
-    @Operation(summary = "AI 验证码提取")
-    public CommonResult<Map<String, Object>> verifyCode(@Valid @RequestBody VerifyCodeReqVO reqVO,
+    @PostMapping("/simple_chat")
+    @Operation(summary = "工作流用ai简单对话")
+    public CommonResult<Map<String, Object>> simpleChat(@Valid @RequestBody AppIotAiController.SimpleChatReqVO reqVO,
                                                         HttpServletRequest request) {
         Long tenantId = TenantContextHolder.getTenantId();
         String authorization = obtainUserAuthorization(request);
         String tenantHeader = obtainTenantHeader(request, tenantId);
         try {
-            HttpURLConnection connection = openAgentConnection("/verify_code", authorization, tenantHeader,
+            HttpURLConnection connection = openAgentConnection("/simple_chat", authorization, tenantHeader,
                     IdUtil.fastSimpleUUID());
             writeJson(connection, Map.of("message", reqVO.getMessage()));
             String body = readBody(connection);
             return success(JsonUtils.parseMap(body));
         } catch (Exception ex) {
-            throw new RuntimeException("AI 验证码提取失败：" + ex.getMessage(), ex);
+            throw new RuntimeException("AI 对话失败：" + ex.getMessage(), ex);
         }
     }
 
@@ -422,7 +422,7 @@ public class AppIotAiController {
     }
 
     @Data
-    public static class VerifyCodeReqVO {
+    public static class SimpleChatReqVO {
         @NotBlank(message = "消息不能为空")
         private String message;
     }

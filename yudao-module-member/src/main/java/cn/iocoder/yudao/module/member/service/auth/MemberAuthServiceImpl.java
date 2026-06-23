@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.member.service.user.MemberUserService;
 import cn.iocoder.yudao.module.system.api.logger.LoginLogApi;
 import cn.iocoder.yudao.module.system.api.logger.dto.LoginLogCreateReqDTO;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.OAuth2TokenCommonApi;
+import cn.iocoder.yudao.framework.common.biz.system.oauth2.dto.OAuth2AccessTokenCheckRespDTO;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.dto.OAuth2AccessTokenCreateReqDTO;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.dto.OAuth2AccessTokenRespDTO;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
@@ -252,8 +253,13 @@ public class MemberAuthServiceImpl implements MemberAuthService {
 
     @Override
     public AppAuthLoginRespVO refreshToken(String refreshToken) {
-        OAuth2AccessTokenRespDTO accessTokenDO = oauth2TokenApi.refreshAccessToken(refreshToken,
-                OAuth2ClientConstants.CLIENT_ID_DEFAULT);
+        OAuth2AccessTokenCheckRespDTO checkedToken = oauth2TokenApi.checkAccessToken(refreshToken);
+        OAuth2AccessTokenCreateReqDTO reqDTO = new OAuth2AccessTokenCreateReqDTO();
+        reqDTO.setUserId(checkedToken.getUserId());
+        reqDTO.setUserType(checkedToken.getUserType());
+        reqDTO.setClientId(OAuth2ClientConstants.CLIENT_ID_DEFAULT);
+        reqDTO.setScopes(checkedToken.getScopes());
+        OAuth2AccessTokenRespDTO accessTokenDO = oauth2TokenApi.createAccessToken(reqDTO);
         return AuthConvert.INSTANCE.convert(accessTokenDO, null);
     }
 
