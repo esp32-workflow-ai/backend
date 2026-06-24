@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.member.convert.signin;
 
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigRespVO;
 import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigUpdateReqVO;
@@ -28,6 +29,8 @@ public interface MemberSignInConfigConvert {
 
     List<MemberSignInConfigRespVO> convertList(List<MemberSignInConfigDO> list);
 
-    List<AppMemberSignInConfigRespVO> convertList02(List<MemberSignInConfigDO> list);
+    default List<AppMemberSignInConfigRespVO> convertList02(List<MemberSignInConfigDO> list) {
+        return BeanUtils.toBean(list, AppMemberSignInConfigRespVO.class);
+    }
 
 }
